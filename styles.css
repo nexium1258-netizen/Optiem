@@ -10,6 +10,7 @@
   --accent-red-text: #9f1239;
   --accent-bg: #f1f5f9;
   --slider-blue: #1d4ed8;
+  --teal-dark: #0d4b60;
 }
 
 * {
@@ -23,7 +24,7 @@ body {
   background: var(--page-bg);
   color: var(--text);
   min-height: 100vh;
-  padding: 16px 22px 22px;
+  padding: 12px 22px 22px;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -34,7 +35,56 @@ body {
   max-width: 1220px;
   display: flex;
   flex-direction: column;
+  gap: 10px;
+}
+
+/* Minimal Navigation Header */
+.lab-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  padding: 4px 2px;
+}
+
+.back-link,
+.switch-link {
+  text-decoration: none;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--teal-dark);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 12px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.back-link:hover,
+.switch-link:hover {
+  background: #e8f4fb;
+  border-color: #93c5fd;
+}
+
+.nav-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-badge {
+  background: var(--teal-dark);
+  color: #7dd3fc;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.nav-title h1 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0b3c52;
 }
 
 /* Main White Card */
@@ -49,7 +99,7 @@ body {
 /* Canvas Area */
 .canvas-wrapper {
   width: 100%;
-  height: 515px;
+  height: 495px;
   background: #ffffff;
   position: relative;
   user-select: none;
@@ -176,7 +226,6 @@ body {
   font-weight: 700;
 }
 
-/* Keep the leading condition ("Si: A < 0 ⇒ Imagen") dark while the key phrase is crimson */
 #ruleOriRight.active-rule em:first-child,
 #ruleOriInv.active-rule em:first-child,
 #ruleSizeBigger.active-rule em:first-child,
@@ -242,7 +291,7 @@ body {
 
 @media (max-width: 900px) {
   .canvas-wrapper {
-    height: 410px;
+    height: 400px;
   }
   .analysis-grid {
     grid-template-columns: 1fr;
@@ -257,5 +306,8 @@ body {
   .controls-bar {
     grid-template-columns: 1fr;
     gap: 14px;
+  }
+  .lab-nav {
+    flex-wrap: wrap;
   }
 }

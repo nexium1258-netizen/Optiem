@@ -1,11 +1,18 @@
 (() => {
   'use strict';
 
-  // --- State ---
+  const mirrorType = document.body.dataset.mirror === 'convex' ? 'convex' : 'concave';
+  const isConvex = mirrorType === 'convex';
+
+  // --- Defaults & State ---
+  const DEFAULTS = isConvex
+    ? { fMag: 10.0, o: 18.0, ho: 4.0, maxO: 32 }
+    : { fMag: 10.0, o: 23.5, ho: 2.6, maxO: 42 };
+
   const state = {
-    f: 10.0,   // distancia focal (cm, cóncavo f > 0)
-    o: 23.5,   // distancia objeto (cm, Z.R +)
-    ho: 2.6,   // altura del objeto (cm)
+    fMag: DEFAULTS.fMag, // |f| (cm)
+    o: DEFAULTS.o,       // distancia objeto (cm, Z.R +)
+    ho: DEFAULTS.ho,     // altura del objeto (cm)
     dragging: false,
     hoveringObject: false,
   };
@@ -28,6 +35,8 @@
   const ruleSizeBigger = document.getElementById('ruleSizeBigger');
   const ruleSizeSmaller = document.getElementById('ruleSizeSmaller');
   const ruleSizeEqual = document.getElementById('ruleSizeEqual');
+  const ruleMirrorConcave = document.getElementById('ruleMirrorConcave');
+  const ruleMirrorConvex = document.getElementById('ruleMirrorConvex');
   const ruleSignReal = document.getElementById('ruleSignReal');
   const ruleSignVirtual = document.getElementById('ruleSignVirtual');
 
@@ -39,10 +48,10 @@
 
   // --- Canvas Geometry ---
   let width = 1100;
-  let height = 515;
+  let height = 495;
   let vx = 720;
-  let axisY = 260;
-  let scale = 15; // px per cm
+  let axisY = 250;
+  let scale = 15;
 
   function updateMetrics() {
     const rect = canvasWrapper.getBoundingClientRect();
@@ -53,11 +62,12 @@
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    vx = width * 0.67;
+    vx = isConvex ? width * 0.48 : width * 0.67;
     axisY = height * 0.50;
-    scale = Math.max(9.5, Math.min(16.5, width / 72));
+    scale = Math.max(9.5, Math.min(16.0, width / 72));
   }
 
+  // Optical coords: x > 0 is Z.R (+) to the LEFT of V; x < 0 is Z.V (-) to the RIGHT of V
   function toCanvasX(xCm) {
     return vx - xCm * scale;
   }
@@ -71,11 +81,12 @@
     return (axisY - py) / scale;
   }
 
-  // --- Physics Engine (Concave Mirror, UNI Sign Convention) ---
+  // --- Physics Engine (UNI Sign Convention) ---
   function computeOptics() {
-    const { o, f, ho } = state;
+    const f = isConvex ? -state.fMag : state.fMag;
     const R = 2 * f;
-    const atFocus = Math.abs(o - f) < 0.12;
+    const { o, ho } = state;
+    const atFocus = !isConvex && Math.abs(o - f) < 0.12;
 
     if (atFocus) {
       return {
@@ -104,23 +115,26 @@
     };
   }
 
-  // --- Update Text Readouts & Highlighted Rules ---
+  // --- Update UI Readouts & 3-Column Rules ---
   function updateUI(opt) {
-    sliderF.value = state.f;
+    sliderF.value = state.fMag;
     sliderO.value = state.o;
-    sliderFLabel.textContent = `${state.f.toFixed(1)} cm`;
-    sliderOLabel.textContent = `${state.o.toFixed(1)} cm`;
+    sliderFLabel.textContent = `${opt.f.toFixed(1)} cm`;
+    sliderOLabel.textContent = `${opt.o.toFixed(1)} cm`;
 
     valF.textContent = `${opt.f.toFixed(1)} cm`;
     valR.textContent = `${opt.R.toFixed(1)} cm`;
     valO.textContent = `${opt.o.toFixed(1)} cm`;
 
-    // Reset dynamic highlights
     [
       ruleOriRight, ruleOriInv,
       ruleSizeBigger, ruleSizeSmaller, ruleSizeEqual,
+      ruleMirrorConcave, ruleMirrorConvex,
       ruleSignReal, ruleSignVirtual,
     ].forEach((el) => el.classList.remove('active-rule'));
+
+    if (isConvex) ruleMirrorConvex.classList.add('active-rule');
+    else ruleMirrorConcave.classList.add('active-rule');
 
     if (opt.atFocus) {
       valI.textContent = '∞';
@@ -131,8 +145,8 @@
     }
 
     valI.textContent = `${opt.i.toFixed(1)} cm`;
-    valA.textContent = `${opt.A.toFixed(2)}`;
-    valHi.textContent = `${opt.hi.toFixed(1)} cm`;
+    valA.textContent = `${opt.A > 0 ? '+' : ''}${opt.A.toFixed(2)}`;
+    valHi.textContent = `${opt.hi > 0 ? '+' : ''}${opt.hi.toFixed(1)} cm`;
 
     const nature = opt.isReal ? 'Real' : 'Virtual';
     const orient = opt.A > 0 ? 'derecha' : 'invertida';
@@ -158,16 +172,15 @@
     readoutSummary.textContent = `La imagen es: ${nature}, ${orient} y ${sizePhrase}.`;
   }
 
-  // --- Geometry Helpers for Curved Concave Mirror ---
+  // --- Mirror Arc Geometry ---
   function getMirrorArcParams(opt) {
     const cx = toCanvasX(opt.R);
-    const Rpx = opt.R * scale;
-    const maxSpanH = height * 0.48;
+    const Rpx = Math.abs(opt.R) * scale;
+    const maxSpanH = height * 0.47;
     const maxAngle = Math.min(1.12, Math.asin(Math.min(0.95, maxSpanH / Math.max(40, Rpx))));
     return { cx, Rpx, maxAngle };
   }
 
-  // Ray-circle intersection returning the hit point on the right-hand concave mirror arc
   function intersectMirrorArc(x0, y0, dx, dy, cx, cy, Rpx) {
     const ux = x0 - cx;
     const uy = y0 - cy;
@@ -182,7 +195,11 @@
     const t2 = (-b - sqrtD) / (2 * a);
     const p1 = { x: x0 + t1 * dx, y: y0 + t1 * dy };
     const p2 = { x: x0 + t2 * dx, y: y0 + t2 * dy };
-    // Right-most point belongs to the concave mirror surface (around vertex V)
+
+    // Concave mirror sits on right half of its circle; convex mirror sits on left half of its circle
+    if (isConvex) {
+      return p1.x <= p2.x ? p1 : p2;
+    }
     return p1.x >= p2.x ? p1 : p2;
   }
 
@@ -212,8 +229,9 @@
     ctx.restore();
   }
 
-  function drawLineWithArrow(x1, y1, x2, y2, color, dashed = false, arrowT = 0.5) {
+  function drawLineWithArrow(x1, y1, x2, y2, color, dashed = false, arrowT = 0.5, alpha = 1) {
     ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.strokeStyle = color;
     ctx.lineWidth = dashed ? 1.4 : 1.75;
     if (dashed) ctx.setLineDash([6, 5]);
@@ -230,53 +248,83 @@
     ctx.restore();
   }
 
-  function drawConcaveMirror(opt) {
+  function drawMirror(opt) {
     const { cx, Rpx, maxAngle } = getMirrorArcParams(opt);
     const thickness = 8;
 
     ctx.save();
-    // Cyan glass body
-    ctx.beginPath();
-    ctx.arc(cx, axisY, Rpx + thickness, -maxAngle, maxAngle);
-    ctx.arc(cx, axisY, Rpx, maxAngle, -maxAngle, true);
-    ctx.closePath();
-    ctx.fillStyle = '#7dd3fc';
-    ctx.fill();
-
-    // Subtle hatching on the outer edge
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 1;
-    const hatchCount = 34;
-    for (let k = 0; k <= hatchCount; k++) {
-      const ang = -maxAngle + (2 * maxAngle * k) / hatchCount;
-      const x1 = cx + Rpx * Math.cos(ang);
-      const y1 = axisY + Rpx * Math.sin(ang);
-      const x2 = cx + (Rpx + thickness) * Math.cos(ang);
-      const y2 = axisY + (Rpx + thickness) * Math.sin(ang);
+    if (!isConvex) {
+      // Concave mirror: reflective surface on left (inner arc at Rpx), cyan glass behind (Rpx -> Rpx + thickness)
       ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
+      ctx.arc(cx, axisY, Rpx + thickness, -maxAngle, maxAngle);
+      ctx.arc(cx, axisY, Rpx, maxAngle, -maxAngle, true);
+      ctx.closePath();
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fill();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1;
+      const hatchCount = 34;
+      for (let k = 0; k <= hatchCount; k++) {
+        const ang = -maxAngle + (2 * maxAngle * k) / hatchCount;
+        ctx.beginPath();
+        ctx.moveTo(cx + Rpx * Math.cos(ang), axisY + Rpx * Math.sin(ang));
+        ctx.lineTo(cx + (Rpx + thickness) * Math.cos(ang), axisY + (Rpx + thickness) * Math.sin(ang));
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(cx, axisY, Rpx + thickness, -maxAngle, maxAngle);
+      ctx.strokeStyle = '#0ea5e9';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, axisY, Rpx, -maxAngle, maxAngle);
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    } else {
+      // Convex mirror: centered at C in Z.V (-), arc around PI bulging left into Z.R (+)
+      const startA = Math.PI - maxAngle;
+      const endA = Math.PI + maxAngle;
+      const innerR = Math.max(12, Rpx - thickness);
+
+      ctx.beginPath();
+      ctx.arc(cx, axisY, Rpx, startA, endA);
+      ctx.arc(cx, axisY, innerR, endA, startA, true);
+      ctx.closePath();
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fill();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1;
+      const hatchCount = 34;
+      for (let k = 0; k <= hatchCount; k++) {
+        const ang = startA + (2 * maxAngle * k) / hatchCount;
+        ctx.beginPath();
+        ctx.moveTo(cx + innerR * Math.cos(ang), axisY + innerR * Math.sin(ang));
+        ctx.lineTo(cx + Rpx * Math.cos(ang), axisY + Rpx * Math.sin(ang));
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(cx, axisY, innerR, startA, endA);
+      ctx.strokeStyle = '#0ea5e9';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Reflective outer (left) face
+      ctx.beginPath();
+      ctx.arc(cx, axisY, Rpx, startA, endA);
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = 2.4;
       ctx.stroke();
     }
-
-    // Outer cyan border
-    ctx.beginPath();
-    ctx.arc(cx, axisY, Rpx + thickness, -maxAngle, maxAngle);
-    ctx.strokeStyle = '#0ea5e9';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    // Crisp royal-blue reflective inner surface
-    ctx.beginPath();
-    ctx.arc(cx, axisY, Rpx, -maxAngle, maxAngle);
-    ctx.strokeStyle = '#1d4ed8';
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
     ctx.restore();
   }
 
   function drawAxisAndPoints(opt) {
-    // Principal optical axis
     ctx.save();
     ctx.strokeStyle = '#94a3b8';
     ctx.lineWidth = 1.25;
@@ -285,7 +333,7 @@
     ctx.lineTo(width, axisY);
     ctx.stroke();
 
-    // Subtle Z.R (+) and Z.V (-) labels in top corners
+    // Subtle Z.R (+) and Z.V (-) labels
     ctx.font = '700 12px Inter, sans-serif';
     ctx.fillStyle = '#94a3b8';
     ctx.textAlign = 'left';
@@ -301,7 +349,6 @@
 
     pts.forEach((p) => {
       if (p.x < 10 || p.x > width - 10) return;
-      // Small tick mark on axis
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -309,7 +356,6 @@
       ctx.lineTo(p.x, axisY + 4);
       ctx.stroke();
 
-      // Textbook italic serif label with subtle white halo for crispness at V
       ctx.font = 'italic 700 15px "STIX Two Text", Georgia, serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.5;
@@ -321,7 +367,7 @@
     ctx.restore();
   }
 
-  function drawPrincipalRays(opt) {
+  function drawConcaveRays(opt) {
     const ox = toCanvasX(opt.o);
     const oy = toCanvasY(opt.ho);
     const fx = toCanvasX(opt.f);
@@ -330,17 +376,15 @@
     const iy = opt.atFocus ? null : toCanvasY(opt.hi);
     const { Rpx } = getMirrorArcParams(opt);
 
-    // Helper: clamp mirror hit point cleanly to arc (or fallback to vertex plane if outside circle)
     function hitArcOrPlane(x0, y0, dx, dy) {
       const hit = intersectMirrorArc(x0, y0, dx, dy, cx, axisY, Rpx);
       if (hit && Math.abs(hit.y - axisY) <= height * 0.49) return hit;
-      // Fallback: paraxial plane at x = vx
       if (Math.abs(dx) < 1e-6) return { x: vx, y: y0 };
       const t = (vx - x0) / dx;
       return { x: vx, y: y0 + t * dy };
     }
 
-    // 1. RED RAY — Parallel to axis -> reflects through F (and image tip)
+    // 1. RED RAY (Parallel -> through F)
     {
       const col = '#b91c1c';
       const hit = hitArcOrPlane(ox, oy, 1, 0);
@@ -353,60 +397,110 @@
         const end = extendToEdge(hit.x, hit.y, ix, iy);
         drawLineWithArrow(hit.x, hit.y, end.x, end.y, col, false, 0.34);
       } else {
-        // Virtual: reflected ray goes from hit through F into Z.R, dashed backward to (ix, iy)
         const end = extendToEdge(ix, iy, hit.x, hit.y);
         drawLineWithArrow(hit.x, hit.y, end.x, end.y, col, false, 0.25);
         drawLineWithArrow(hit.x, hit.y, ix, iy, col, true, null);
       }
     }
 
-    // 2. MAGENTA RAY — Through F -> reflects parallel to axis
+    // 2. MAGENTA RAY (Through F -> parallel)
     if (!opt.atFocus) {
       const col = '#a21caf';
       const hit = hitArcOrPlane(ox, oy, fx - ox, axisY - oy);
       if (Math.abs(hit.y - axisY) < height * 0.65) {
         if (opt.isReal) {
           drawLineWithArrow(ox, oy, hit.x, hit.y, col, false, 0.48);
-          // Reflected horizontal ray at y = iy (exact paraxial convergence)
-          const ry = iy;
-          drawLineWithArrow(hit.x, hit.y, 0, ry, col, false, 0.38);
+          drawLineWithArrow(hit.x, hit.y, 0, iy, col, false, 0.38);
         } else {
-          // Object between F and V: ray goes from object away from F toward mirror
           drawLineWithArrow(ox, oy, hit.x, hit.y, col, false, 0.55);
-          // Reflected ray goes horizontally left into Z.R
           drawLineWithArrow(hit.x, hit.y, 0, hit.y, col, false, 0.28);
-          // Dashed extension backward into Z.V to virtual image tip
           drawLineWithArrow(hit.x, hit.y, ix, iy, col, true, null);
         }
       }
     }
 
-    // 3. GREEN RAY — Through center of curvature C -> hits mirror at 90° and reflects on itself
+    // 3. GREEN RAY (Through C -> reflects on itself)
     {
       const col = '#166534';
       const dx = cx - ox;
       const dy = axisY - oy;
       if (Math.hypot(dx, dy) > 1) {
-        // Point on mirror along line through C and object tip
-        const dirToMirrorX = ox > cx ? (ox - cx) : (cx - ox);
-        const dirToMirrorY = ox > cx ? (oy - axisY) : (axisY - oy);
-        const hit = hitArcOrPlane(cx, axisY, dirToMirrorX, dirToMirrorY);
+        const dirX = ox > cx ? (ox - cx) : (cx - ox);
+        const dirY = ox > cx ? (oy - axisY) : (axisY - oy);
+        const hit = hitArcOrPlane(cx, axisY, dirX, dirY);
 
         if (opt.isVirtual) {
-          // Incident from object to mirror
           drawLineWithArrow(ox, oy, hit.x, hit.y, col, false, 0.5);
-          // Reflected back through C into Z.R
           const backEnd = extendToEdge(hit.x, hit.y, cx, axisY);
           drawLineWithArrow(hit.x, hit.y, backEnd.x, backEnd.y, col, false, 0.32);
-          // Dashed extension into Z.V to virtual image tip
           drawLineWithArrow(hit.x, hit.y, ix, iy, col, true, null);
         } else {
-          // Ray from object through C to mirror, and extending back up-left
           drawLineWithArrow(ox, oy, hit.x, hit.y, col, false, 0.65);
           const backEnd = extendToEdge(hit.x, hit.y, ox, oy);
           drawLineWithArrow(ox, oy, backEnd.x, backEnd.y, col, false, 0.22);
         }
       }
+    }
+  }
+
+  function drawConvexRays(opt) {
+    const ox = toCanvasX(opt.o);
+    const oy = toCanvasY(opt.ho);
+    const fx = toCanvasX(opt.f);
+    const cx = toCanvasX(opt.R);
+    const ix = toCanvasX(opt.i);
+    const iy = toCanvasY(opt.hi);
+    const { Rpx } = getMirrorArcParams(opt);
+
+    function hitArcOrPlane(x0, y0, dx, dy) {
+      const hit = intersectMirrorArc(x0, y0, dx, dy, cx, axisY, Rpx);
+      if (hit && Math.abs(hit.y - axisY) <= height * 0.49) return hit;
+      if (Math.abs(dx) < 1e-6) return { x: vx, y: y0 };
+      const t = (vx - x0) / dx;
+      return { x: vx, y: y0 + t * dy };
+    }
+
+    // 1. RED RAY — Parallel to axis -> diverges as if from F in Z.V (-)
+    {
+      const col = '#b91c1c';
+      const hit = hitArcOrPlane(ox, oy, 1, 0);
+      drawLineWithArrow(ox, oy, hit.x, hit.y, col, false, 0.52);
+
+      // Reflected ray diverging upward-left from hit along line (F -> hit)
+      const refEnd = extendToEdge(fx, axisY, hit.x, hit.y);
+      drawLineWithArrow(hit.x, hit.y, refEnd.x, refEnd.y, col, false, 0.16);
+
+      // Dashed virtual extension from hit to F (passes through image tip)
+      drawLineWithArrow(hit.x, hit.y, fx, axisY, col, true, null);
+    }
+
+    // 2. MAGENTA RAY — Aimed toward F -> reflects parallel to axis
+    {
+      const col = '#a21caf';
+      const hit = hitArcOrPlane(ox, oy, fx - ox, axisY - oy);
+      drawLineWithArrow(ox, oy, hit.x, hit.y, col, false, 0.52);
+
+      // Faint dashed guide showing aim toward F
+      drawLineWithArrow(hit.x, hit.y, fx, axisY, col, true, null, 0.35);
+
+      // Reflected horizontal ray to the left into Z.R (+)
+      drawLineWithArrow(hit.x, hit.y, 0, hit.y, col, false, 0.42);
+
+      // Dashed virtual extension horizontally right to virtual image tip
+      drawLineWithArrow(hit.x, hit.y, ix, iy, col, true, null);
+    }
+
+    // 3. GREEN RAY — Aimed toward C -> strikes convex mirror at 90° and reflects back on itself
+    {
+      const col = '#166534';
+      const hit = hitArcOrPlane(ox, oy, cx - ox, axisY - oy);
+      // Incident to mirror
+      drawLineWithArrow(ox, oy, hit.x, hit.y, col, false, 0.55);
+      // Reflected back along itself toward upper-left
+      const backEnd = extendToEdge(hit.x, hit.y, ox, oy);
+      drawLineWithArrow(ox, oy, backEnd.x, backEnd.y, col, false, 0.22);
+      // Dashed virtual extension to C (passes through virtual image tip)
+      drawLineWithArrow(hit.x, hit.y, cx, axisY, col, true, null);
     }
   }
 
@@ -419,7 +513,7 @@
 
     const dir = yTip < yBase ? -1 : 1;
     const len = Math.abs(yTip - yBase);
-    const headLen = Math.min(11, Math.max(6, len * 0.32));
+    const headLen = Math.min(11, Math.max(5.5, len * 0.34));
 
     ctx.beginPath();
     ctx.moveTo(x, yBase);
@@ -434,7 +528,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Label
     ctx.font = '600 12px Inter, sans-serif';
     ctx.textAlign = 'center';
     const labelY = dir < 0 ? yTip - 9 : yTip + 16;
@@ -452,15 +545,16 @@
     ctx.fillRect(0, 0, width, height);
 
     drawAxisAndPoints(opt);
-    drawConcaveMirror(opt);
-    drawPrincipalRays(opt);
+    drawMirror(opt);
 
-    // Draw Object arrow (crisp dark slate, directly draggable)
+    if (isConvex) drawConvexRays(opt);
+    else drawConcaveRays(opt);
+
+    // Draw Object arrow
     const ox = toCanvasX(opt.o);
     const oy = toCanvasY(opt.ho);
     drawArrowVector(ox, axisY, oy, '#111827', 'Objeto', false);
 
-    // Subtle hover highlight ring on object tip so dragging feels intuitive
     if (state.hoveringObject || state.dragging) {
       ctx.save();
       ctx.beginPath();
@@ -525,7 +619,7 @@
     }
 
     let newO = fromCanvasX(x);
-    newO = Math.max(1.5, Math.min(42, Math.round(newO * 2) / 2));
+    newO = Math.max(1.5, Math.min(DEFAULTS.maxO, Math.round(newO * 2) / 2));
 
     let newHo = fromCanvasY(y);
     newHo = Math.max(0.8, Math.min(9.0, Math.round(newHo * 10) / 10));
@@ -547,7 +641,7 @@
 
   // --- Sliders & Reset ---
   sliderF.addEventListener('input', () => {
-    state.f = parseFloat(sliderF.value);
+    state.fMag = parseFloat(sliderF.value);
     render();
   });
 
@@ -557,13 +651,12 @@
   });
 
   btnReset.addEventListener('click', () => {
-    state.f = 10.0;
-    state.o = 23.5;
-    state.ho = 2.6;
+    state.fMag = DEFAULTS.fMag;
+    state.o = DEFAULTS.o;
+    state.ho = DEFAULTS.ho;
     render();
   });
 
-  // Resize observer
   const ro = new ResizeObserver(() => {
     updateMetrics();
     render();

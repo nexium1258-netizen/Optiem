@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Espejos Convexos — Óptica UNI Admisión</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-mirror="convex">
+  <main class="page-shell">
+    <!-- Minimal Navigation Header -->
+    <header class="lab-nav">
+      <a class="back-link" href="index.html">← Volver a Óptica</a>
+      <div class="nav-title">
+        <span class="nav-badge">#2</span>
+        <h1>Espejos convexos</h1>
+      </div>
+      <a class="switch-link" href="concavo.html">Ir a Espejos cóncavos →</a>
+    </header>
+
+    <!-- Main Simulation + Data Card -->
+    <section class="lab-card">
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="opticsCanvas"></canvas>
+      </div>
+
+      <!-- Inline Live Readout Strip -->
+      <div class="readout-strip">
+        <div class="readout-values">
+          <span class="readout-item"><em>f</em> = <strong id="valF">-10.0 cm</strong></span>
+          <span class="readout-item"><em>R</em> = <strong id="valR">-20.0 cm</strong></span>
+          <span class="readout-item"><em>o</em> = <strong id="valO">18.0 cm</strong></span>
+          <span class="readout-item"><em>i</em> = <strong id="valI">-6.4 cm</strong></span>
+          <span class="readout-item"><em>A</em> = <strong id="valA">+0.36</strong></span>
+          <span class="readout-item"><em>h<sub>i</sub></em> = <strong id="valHi">+1.4 cm</strong></span>
+          <span class="readout-summary" id="readoutSummary">La imagen es: Virtual, derecha y de menor tamaño que el objeto.</span>
+        </div>
+        <div class="readout-hint">Arrastra el objeto (horizontal y verticalmente)</div>
+      </div>
+
+      <!-- 3-Column UNI Analysis Rules -->
+      <div class="analysis-grid">
+        <div class="analysis-col">
+          <h2 class="col-title">ORIENTACIÓN (<em>A</em> = −<em>i</em>/<em>o</em>)</h2>
+          <div class="rule-row" id="ruleOriRight">
+            Si: <em>A</em> &gt; 0 ⇒ Imagen <em>derecha</em>
+          </div>
+          <div class="rule-row" id="ruleOriInv">
+            Si: <em>A</em> &lt; 0 ⇒ Imagen <em>invertida</em>
+          </div>
+        </div>
+
+        <div class="analysis-col">
+          <h2 class="col-title">TAMAÑO RELATIVO (|<em>A</em>| = |<em>i</em>|/<em>o</em>)</h2>
+          <div class="rule-row" id="ruleSizeBigger">
+            Si: |<em>A</em>| &gt; 1 ⇒ <strong>Mayor tamaño</strong> que el objeto
+          </div>
+          <div class="rule-row" id="ruleSizeSmaller">
+            Si: |<em>A</em>| &lt; 1 ⇒ <strong>Menor tamaño</strong> que el objeto
+          </div>
+          <div class="rule-row" id="ruleSizeEqual">
+            Si: |<em>A</em>| = 1 ⇒ <strong>Igual tamaño</strong> que el objeto
+          </div>
+        </div>
+
+        <div class="analysis-col">
+          <h2 class="col-title">NATURALEZA (<em>f</em> E <em>i</em>)</h2>
+          <div class="rule-row" id="ruleMirrorConcave">
+            <strong><em>f</em> &gt; 0 (+): Espejo cóncavo</strong>
+          </div>
+          <div class="rule-row" id="ruleMirrorConvex">
+            <strong><em>f</em> &lt; 0 (−): Espejo convexo</strong>
+          </div>
+          <div class="rule-row" id="ruleSignReal">
+            <strong><em>i</em> &gt; 0 (+): Imagen real</strong>
+          </div>
+          <div class="rule-row" id="ruleSignVirtual">
+            <strong><em>i</em> &lt; 0 (−): Imagen virtual</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Sliders & Reset Card -->
+    <section class="controls-bar">
+      <div class="slider-group">
+        <label for="sliderF">Distancia focal <em>f</em>: <strong id="sliderFLabel">-10.0 cm</strong></label>
+        <input id="sliderF" type="range" min="4" max="15" step="0.5" value="10" />
+      </div>
+
+      <div class="slider-group">
+        <label for="sliderO">Distancia objeto <em>o</em>: <strong id="sliderOLabel">18.0 cm</strong></label>
+        <input id="sliderO" type="range" min="1.5" max="32" step="0.5" value="18" />
+      </div>
+
+      <div class="controls-actions">
+        <button id="btnReset" class="btn-reset" type="button">Reiniciar</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
