@@ -1,0 +1,261 @@
+:root {
+  --page-bg: #f1f3f6;
+  --card-bg: #ffffff;
+  --border: #d5dce4;
+  --border-soft: #e5e9ef;
+  --text: #1e293b;
+  --text-muted: #64748b;
+  --text-inactive: #94a3b8;
+  --accent-red: #881337;
+  --accent-red-text: #9f1239;
+  --accent-bg: #f1f5f9;
+  --slider-blue: #1d4ed8;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--page-bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 16px 22px 22px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.page-shell {
+  width: 100%;
+  max-width: 1220px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Main White Card */
+.lab-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+/* Canvas Area */
+.canvas-wrapper {
+  width: 100%;
+  height: 515px;
+  background: #ffffff;
+  position: relative;
+  user-select: none;
+  touch-action: none;
+}
+
+#opticsCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Inline Readout Strip */
+.readout-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+  background: #ffffff;
+  font-size: 0.87rem;
+}
+
+.readout-values {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.readout-item {
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.readout-item em {
+  font-family: 'STIX Two Text', Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.96rem;
+}
+
+.readout-item strong {
+  font-weight: 700;
+}
+
+.readout-summary {
+  color: #475569;
+  font-weight: 500;
+  margin-left: 4px;
+}
+
+.readout-hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* 3-Column UNI Analysis Rules */
+.analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #ffffff;
+}
+
+.analysis-col {
+  padding: 12px 18px 16px;
+  border-right: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.analysis-col:last-child {
+  border-right: none;
+}
+
+.col-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #475569;
+  margin-bottom: 4px;
+}
+
+.col-title em {
+  font-family: 'STIX Two Text', Georgia, serif;
+  font-style: italic;
+  font-size: 0.86rem;
+}
+
+.rule-row {
+  font-size: 0.84rem;
+  color: var(--text-inactive);
+  padding: 4px 9px;
+  border-left: 3px solid transparent;
+  border-radius: 0 4px 4px 0;
+  line-height: 1.35;
+  transition: all 0.14s ease;
+}
+
+.rule-row em {
+  font-family: 'STIX Two Text', Georgia, serif;
+  font-style: italic;
+}
+
+.rule-row strong {
+  font-weight: inherit;
+}
+
+.rule-row.active-rule {
+  background: var(--accent-bg);
+  border-left-color: var(--accent-red);
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.rule-row.active-rule em,
+.rule-row.active-rule strong {
+  color: var(--accent-red-text);
+  font-weight: 700;
+}
+
+/* Keep the leading condition ("Si: A < 0 ⇒ Imagen") dark while the key phrase is crimson */
+#ruleOriRight.active-rule em:first-child,
+#ruleOriInv.active-rule em:first-child,
+#ruleSizeBigger.active-rule em:first-child,
+#ruleSizeSmaller.active-rule em:first-child,
+#ruleSizeEqual.active-rule em:first-child {
+  color: #0f172a;
+}
+
+/* Bottom Controls Card */
+.controls-bar {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+  gap: 28px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slider-group label {
+  font-size: 0.86rem;
+  color: #334155;
+}
+
+.slider-group label em {
+  font-family: 'STIX Two Text', Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.slider-group input[type='range'] {
+  width: 100%;
+  accent-color: var(--slider-blue);
+  cursor: pointer;
+}
+
+.btn-reset {
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #1e293b;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 9px 18px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-reset:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+@media (max-width: 900px) {
+  .canvas-wrapper {
+    height: 410px;
+  }
+  .analysis-grid {
+    grid-template-columns: 1fr;
+  }
+  .analysis-col {
+    border-right: none;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .analysis-col:last-child {
+    border-bottom: none;
+  }
+  .controls-bar {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
