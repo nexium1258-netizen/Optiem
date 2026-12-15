@@ -289,6 +289,38 @@ body {
   border-color: #94a3b8;
 }
 
+.lab-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 4px 2px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.footer-social {
+  text-decoration: none;
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: 999px;
+  transition: opacity 0.15s ease;
+}
+
+.footer-social:hover {
+  opacity: 0.88;
+}
+
+.footer-social.whatsapp {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.footer-social.tiktok {
+  background: #0f172a;
+  color: #ffffff;
+}
+
 @media (max-width: 900px) {
   .canvas-wrapper {
     height: 400px;

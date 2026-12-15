@@ -36,8 +36,59 @@ body {
 .menu-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 14px;
   margin-bottom: 26px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.social-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.social-pill {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 999px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  box-shadow: 0 2px 8px rgba(11, 60, 82, 0.1);
+}
+
+.social-pill:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 14px rgba(11, 60, 82, 0.18);
+}
+
+.social-pill.whatsapp {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.social-pill.whatsapp:hover {
+  background: #15803d;
+}
+
+.social-pill.tiktok {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.social-pill.tiktok:hover {
+  background: #1e293b;
 }
 
 .info-circle-lg {
