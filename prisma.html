@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prisma Óptico — Óptica UNI Admisión</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="page-shell">
+    <!-- Minimal Navigation Header -->
+    <header class="lab-nav">
+      <a class="back-link" href="index.html">← Volver a Óptica</a>
+      <div class="nav-title">
+        <span class="nav-badge">#5</span>
+        <h1>Prisma óptico</h1>
+      </div>
+      <!-- Light Mode Toggle: Monocromático vs Dispersión (Luz blanca) -->
+      <div class="shape-toggle" role="group" aria-label="Tipo de luz">
+        <button id="btnModeMono" class="shape-btn active" type="button" title="Un solo rayo con todos los ángulos etiquetados">
+          ● Monocromático
+        </button>
+        <button id="btnModeDisp" class="shape-btn" type="button" title="Dispersión de luz blanca (espectro arcoíris)">
+          🌈 Dispersión
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Simulation + Data Card -->
+    <section class="lab-card">
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="opticsCanvas"></canvas>
+      </div>
+
+      <!-- Inline Live Editable Readout Strip with 6 DISTINCT Angle Symbols: α, β, γ, θ, φ, δ -->
+      <div class="readout-strip">
+        <div class="readout-values">
+          <label class="readout-item" title="Ángulo de incidencia en la 1.ª cara"><em>α</em> = <input id="inputAlpha" class="inline-num" type="number" step="0.5" value="50.0" /><span>°</span></label>
+          <span class="readout-item" title="Ángulo de refracción en la 1.ª cara"><em>β</em> = <strong id="valBeta">30.7°</strong></span>
+          <span class="readout-item" title="Ángulo de incidencia interno en la 2.ª cara"><em>γ</em> = <strong id="valGamma">29.3°</strong></span>
+          <span class="readout-item" title="Ángulo de emergencia (o reflexión interna) en la 2.ª cara"><em>θ</em> = <strong id="valTheta">47.2°</strong></span>
+          <label class="readout-item" title="Ángulo del vértice del prisma (φ = β + γ)"><em>φ</em> = <input id="inputPhi" class="inline-num" type="number" step="1" value="60.0" /><span>°</span></label>
+          <span class="readout-item" title="Ángulo de desviación total (δ = α + θ − φ)"><em>δ</em> = <strong id="valDelta">37.2°</strong></span>
+          <label class="readout-item" id="wrapN" title="Índice de refracción del prisma"><em>n</em> = <input id="inputN" class="inline-num" type="number" step="0.01" value="1.50" /></label>
+          <label class="readout-item hidden-field" id="wrapNV" title="Índice de refracción para luz violeta"><em>n<sub>V</sub></em> = <input id="inputNV" class="inline-num" type="number" step="0.01" value="1.60" /></label>
+        </div>
+        <div class="readout-meta">
+          <span class="readout-summary" id="readoutSummary">Refracción en ambas caras (δ = α + θ − φ = 37.2°).</span>
+          <span class="readout-hint">Arrastra el foco del rayo incidente o edita α, φ y n</span>
+        </div>
+      </div>
+
+      <!-- 3-Column UNI Analysis Rules -->
+      <div class="analysis-grid">
+        <div class="analysis-col">
+          <h2 class="col-title">LEY DE SNELL (AIRE ↔ PRISMA)</h2>
+          <div class="rule-row active-rule" id="ruleSnell1">
+            1.ª cara: sen(<em>α</em>) = <em>n</em> · sen(<em>β</em>)
+          </div>
+          <div class="rule-row active-rule" id="ruleSnell2">
+            2.ª cara: <em>n</em> · sen(<em>γ</em>) = sen(<em>θ</em>)
+          </div>
+          <div class="rule-row" id="ruleDispersion">
+            Dispersión: <em>n<sub>R</sub></em> &lt; <em>n<sub>V</sub></em> ⇒ <em>δ<sub>V</sub></em> &gt; <em>δ<sub>R</sub></em>
+          </div>
+        </div>
+
+        <div class="analysis-col">
+          <h2 class="col-title">RELACIONES DEL PRISMA (<em>φ</em>, <em>δ</em>, <em>γ<sub>c</sub></em>)</h2>
+          <div class="rule-row active-rule" id="ruleGeom">
+            Vértice: <em>φ</em> = <em>β</em> + <em>γ</em> <span id="liveGeom"></span>
+          </div>
+          <div class="rule-row active-rule" id="ruleDev">
+            Desviación: <em>δ</em> = <em>α</em> + <em>θ</em> − <em>φ</em>
+          </div>
+          <div class="rule-row" id="ruleCrit">
+            Ángulo crítico: <em>γ<sub>c</sub></em> = arcsen(1/<em>n</em>) = <strong id="valCrit">41.8°</strong>
+          </div>
+        </div>
+
+        <div class="analysis-col">
+          <h2 class="col-title">FENÓMENO EN LA 2.ª CARA</h2>
+          <div class="rule-row" id="ruleRefract">
+            <strong><em>γ</em> &lt; <em>γ<sub>c</sub></em> ⇒ Refracción (rayo emerge)</strong>
+          </div>
+          <div class="rule-row" id="ruleGrazing">
+            <strong><em>γ</em> ≈ <em>γ<sub>c</sub></em> ⇒ Rayo rasante (<em>θ</em> = 90°)</strong>
+          </div>
+          <div class="rule-row" id="ruleTIR">
+            <strong><em>γ</em> &gt; <em>γ<sub>c</sub></em> ⇒ Reflexión Total Interna (RTI)</strong>
+          </div>
+          <div class="rule-row" id="ruleMinDev">
+            <strong><em>α</em> ≈ <em>θ</em> ⇒ Desviación mínima (<em>δ<sub>mín</sub></em>)</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Sliders & Reset Card -->
+    <section class="controls-bar">
+      <div class="slider-group">
+        <label for="sliderAlpha">Incidencia <em>α</em>: <strong id="sliderAlphaLabel">50.0°</strong></label>
+        <input id="sliderAlpha" type="range" min="-20" max="85" step="0.5" value="50" />
+      </div>
+
+      <div class="slider-group">
+        <label for="sliderPhi">Ángulo del prisma <em>φ</em>: <strong id="sliderPhiLabel">60.0°</strong></label>
+        <input id="sliderPhi" type="range" min="30" max="75" step="1" value="60" />
+      </div>
+
+      <div class="slider-group">
+        <label for="sliderN"><span id="sliderNTitle">Índice <em>n</em></span>: <strong id="sliderNLabel">1.50</strong></label>
+        <input id="sliderN" type="range" min="1.10" max="2.20" step="0.01" value="1.50" />
+      </div>
+
+      <div class="controls-actions">
+        <button id="btnReset" class="btn-reset" type="button">Reiniciar</button>
+      </div>
+    </section>
+
+    <footer class="lab-footer">
+      <span>Síguenos en:</span>
+      <a class="footer-social whatsapp" href="https://whatsapp.com/channel/0029VbBI29QLSmbRHLch0j1D" target="_blank" rel="noopener noreferrer">Canal de WhatsApp</a>
+      <a class="footer-social tiktok" href="https://www.tiktok.com/@opti3m?lang=es-419" target="_blank" rel="noopener noreferrer">TikTok @opti3m</a>
+    </footer>
+  </main>
+
+  <script src="prisma.js"></script>
+</body>
+</html>

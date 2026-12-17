@@ -124,6 +124,10 @@ body {
   font-weight: 500;
 }
 
+.hidden-field {
+  display: none !important;
+}
+
 /* Main White Card */
 .lab-card {
   background: var(--card-bg);
