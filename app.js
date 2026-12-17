@@ -6,8 +6,8 @@
 
   // --- Defaults & State ---
   const DEFAULTS = isConvex
-    ? { fMag: 10.0, o: 18.0, ho: 4.0, maxO: 200 }
-    : { fMag: 10.0, o: 23.5, ho: 2.6, maxO: 200 };
+    ? { fMag: 10.0, o: 18.0, ho: 4.0, maxO: 32 }
+    : { fMag: 10.0, o: 23.5, ho: 2.6, maxO: 42 };
 
   const state = {
     fMag: DEFAULTS.fMag, // |f| (cm)
@@ -89,42 +89,11 @@
       ? width * 0.48
       : width * (isMobile ? 0.72 : 0.67);
     axisY = height * 0.50;
+    // On mobile, allow smaller scale so Objeto, V, F, and C fit comfortably on first load
+    scale = isMobile
+      ? Math.max(5.8, Math.min(11.0, width / 56))
+      : Math.max(9.5, Math.min(16.0, width / 72));
     vx = baseVx - state.panX;
-  }
-
-  // Dynamic auto-fit scale so arrows & mirror stay comfortably visible even up to 200 cm
-  function computeAutoScale(opt) {
-    const isMobile = width < 580;
-    const maxScale = isMobile ? 11.0 : 16.0;
-    const absR = Math.abs(opt.R);
-    const refSpan = Math.max(opt.o, absR, 12);
-
-    let maxLeftCm = Math.max(opt.o, isConvex ? 0 : absR, 12);
-    if (!opt.atFocus && opt.isReal && opt.i <= refSpan * 2.1) {
-      maxLeftCm = Math.max(maxLeftCm, opt.i);
-    }
-
-    let maxRightCm = isConvex ? Math.max(absR, 12) : 10;
-    if (!opt.atFocus && opt.isVirtual && Math.abs(opt.i) <= refSpan * 2.1) {
-      maxRightCm = Math.max(maxRightCm, Math.abs(opt.i));
-    }
-
-    let maxVertCm = Math.max(opt.ho, 3);
-    if (!opt.atFocus && Math.abs(opt.hi) <= opt.ho * 3.5) {
-      maxVertCm = Math.max(maxVertCm, Math.abs(opt.hi));
-    }
-
-    const availLeftPx = Math.max(90, baseVx - 46);
-    const availRightPx = Math.max(90, width - baseVx - 46);
-    const availVertPx = Math.max(70, height * 0.42 - 22);
-
-    const fitScale = Math.min(
-      availLeftPx / (maxLeftCm * 1.08),
-      availRightPx / (maxRightCm * 1.08),
-      availVertPx / (maxVertCm * 1.15)
-    );
-
-    return Math.max(0.75, Math.min(maxScale, fitScale));
   }
 
   // Optical coords: x > 0 is Z.R (+) to the LEFT of V; x < 0 is Z.V (-) to the RIGHT of V
@@ -184,9 +153,9 @@
 
   // --- Update UI Readouts & 3-Column Rules ---
   function updateUI(opt) {
-    sliderF.value = Math.max(2, Math.min(100, state.fMag));
-    sliderO.value = Math.max(1, Math.min(DEFAULTS.maxO, state.o));
-    if (sliderHo) sliderHo.value = Math.max(0.5, Math.min(50, state.ho));
+    sliderF.value = Math.max(4, Math.min(15, state.fMag));
+    sliderO.value = Math.max(1.5, Math.min(DEFAULTS.maxO, state.o));
+    if (sliderHo) sliderHo.value = Math.max(0.5, Math.min(10, state.ho));
     sliderFLabel.textContent = `${opt.f.toFixed(1)} cm`;
     sliderOLabel.textContent = `${opt.o.toFixed(1)} cm`;
     if (sliderHoLabel) sliderHoLabel.textContent = `${opt.ho.toFixed(1)} cm`;
@@ -613,14 +582,10 @@
 
   // --- Main Render ---
   function render() {
-    const opt = computeOptics();
-    // Lock scale during active object drag so pointer-to-cm stays rock solid; auto-fit otherwise
-    if (state.dragMode !== 'object') {
-      scale = computeAutoScale(opt);
-    }
     vx = baseVx - state.panX;
     if (sliderPan) sliderPan.value = Math.round(state.panX);
 
+    const opt = computeOptics();
     updateUI(opt);
 
     ctx.clearRect(0, 0, width, height);
@@ -709,10 +674,10 @@
 
     if (state.dragMode === 'object') {
       let newO = fromCanvasX(x);
-      newO = Math.max(1, Math.min(DEFAULTS.maxO, Math.round(newO * 2) / 2));
+      newO = Math.max(1.5, Math.min(DEFAULTS.maxO, Math.round(newO * 2) / 2));
 
       let newHo = fromCanvasY(y);
-      newHo = Math.max(0.5, Math.min(200, Math.round(newHo * 10) / 10));
+      newHo = Math.max(0.8, Math.min(9.0, Math.round(newHo * 10) / 10));
 
       state.o = newO;
       state.ho = newHo;
@@ -758,25 +723,25 @@
 
   bindNumericEdit(inputF, (val) => {
     if (val === 0) { showFeedback('f no puede ser 0.'); return; }
-    state.fMag = Math.max(1, Math.min(200, Math.abs(val)));
+    state.fMag = Math.max(1, Math.min(30, Math.abs(val)));
     showFeedback('');
   });
 
   bindNumericEdit(inputR, (val) => {
     if (val === 0) { showFeedback('R no puede ser 0.'); return; }
-    state.fMag = Math.max(1, Math.min(200, Math.abs(val) / 2));
+    state.fMag = Math.max(1, Math.min(30, Math.abs(val) / 2));
     showFeedback('');
   });
 
   bindNumericEdit(inputO, (val) => {
     if (val <= 0) { showFeedback('o debe ser positivo (Z.R +).'); return; }
-    state.o = Math.max(0.5, Math.min(200, val));
+    state.o = Math.max(0.5, Math.min(60, val));
     showFeedback('');
   });
 
   bindNumericEdit(inputHo, (val) => {
     if (val <= 0) { showFeedback('h_o debe ser mayor que 0.'); return; }
-    state.ho = Math.max(0.2, Math.min(200, val));
+    state.ho = Math.max(0.2, Math.min(20, val));
     showFeedback('');
   });
 
@@ -795,7 +760,7 @@
       );
       return;
     }
-    state.o = Math.max(0.5, Math.min(200, newO));
+    state.o = Math.max(0.5, Math.min(60, newO));
     showFeedback('');
   });
 
@@ -811,7 +776,7 @@
       );
       return;
     }
-    state.o = Math.max(0.5, Math.min(200, newO));
+    state.o = Math.max(0.5, Math.min(60, newO));
     showFeedback('');
   });
 
@@ -823,7 +788,7 @@
     }
     const newHo = Math.abs(val / opt.A);
     if (newHo <= 0) { showFeedback('h_i debe ser distinto de 0.'); return; }
-    state.ho = Math.max(0.2, Math.min(200, newHo));
+    state.ho = Math.max(0.2, Math.min(20, newHo));
     showFeedback('');
   });
 
