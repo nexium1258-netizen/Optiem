@@ -13,7 +13,10 @@
     fMag: DEFAULTS.fMag, // |f| (cm)
     o: DEFAULTS.o,       // distancia objeto (cm, Z.R +)
     ho: DEFAULTS.ho,     // altura del objeto (cm)
-    dragging: false,
+    panX: 0,             // desplazamiento horizontal de la vista (px)
+    dragMode: null,      // 'object' | 'pan' | null
+    panStartClientX: 0,
+    panStartVal: 0,
     hoveringObject: false,
   };
 
@@ -42,6 +45,8 @@
 
   const sliderF = document.getElementById('sliderF');
   const sliderO = document.getElementById('sliderO');
+  const sliderPan = document.getElementById('sliderPan');
+  const btnCenter = document.getElementById('btnCenter');
   const sliderFLabel = document.getElementById('sliderFLabel');
   const sliderOLabel = document.getElementById('sliderOLabel');
   const btnReset = document.getElementById('btnReset');
@@ -49,6 +54,7 @@
   // --- Canvas Geometry ---
   let width = 1100;
   let height = 495;
+  let baseVx = 720;
   let vx = 720;
   let axisY = 250;
   let scale = 15;
@@ -56,15 +62,22 @@
   function updateMetrics() {
     const rect = canvasWrapper.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    width = Math.max(320, rect.width);
-    height = Math.max(300, rect.height);
+    width = Math.max(280, rect.width);
+    height = Math.max(260, rect.height);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    vx = isConvex ? width * 0.48 : width * 0.67;
+    const isMobile = width < 580;
+    baseVx = isConvex
+      ? width * 0.48
+      : width * (isMobile ? 0.72 : 0.67);
     axisY = height * 0.50;
-    scale = Math.max(9.5, Math.min(16.0, width / 72));
+    // On mobile, allow smaller scale so Objeto, V, F, and C fit comfortably on first load
+    scale = isMobile
+      ? Math.max(5.8, Math.min(11.0, width / 56))
+      : Math.max(9.5, Math.min(16.0, width / 72));
+    vx = baseVx - state.panX;
   }
 
   // Optical coords: x > 0 is Z.R (+) to the LEFT of V; x < 0 is Z.V (-) to the RIGHT of V
@@ -537,6 +550,9 @@
 
   // --- Main Render ---
   function render() {
+    vx = baseVx - state.panX;
+    if (sliderPan) sliderPan.value = Math.round(state.panX);
+
     const opt = computeOptics();
     updateUI(opt);
 
@@ -555,7 +571,7 @@
     const oy = toCanvasY(opt.ho);
     drawArrowVector(ox, axisY, oy, '#111827', 'Objeto', false);
 
-    if (state.hoveringObject || state.dragging) {
+    if (state.hoveringObject || state.dragMode === 'object') {
       ctx.save();
       ctx.beginPath();
       ctx.arc(ox, oy, 7, 0, Math.PI * 2);
@@ -590,48 +606,63 @@
   function isOverObject(px, py) {
     const ox = toCanvasX(state.o);
     const oy = toCanvasY(state.ho);
-    const minY = Math.min(axisY, oy) - 14;
-    const maxY = Math.max(axisY, oy) + 10;
-    return Math.abs(px - ox) <= 18 && py >= minY && py <= maxY;
+    const minY = Math.min(axisY, oy) - 22;
+    const maxY = Math.max(axisY, oy) + 16;
+    return Math.abs(px - ox) <= 26 && py >= minY && py <= maxY;
   }
 
   canvas.addEventListener('pointerdown', (e) => {
     const { x, y } = getPointerPos(e);
+    canvas.setPointerCapture(e.pointerId);
     if (isOverObject(x, y)) {
-      state.dragging = true;
+      state.dragMode = 'object';
       canvas.style.cursor = 'grabbing';
-      canvas.setPointerCapture(e.pointerId);
-      render();
+    } else {
+      // Touch/drag background to pan left or right
+      state.dragMode = 'pan';
+      state.panStartClientX = e.clientX;
+      state.panStartVal = state.panX;
+      canvas.style.cursor = 'ew-resize';
     }
+    render();
   });
 
   canvas.addEventListener('pointermove', (e) => {
     const { x, y } = getPointerPos(e);
 
-    if (!state.dragging) {
+    if (!state.dragMode) {
       const over = isOverObject(x, y);
       if (over !== state.hoveringObject) {
         state.hoveringObject = over;
-        canvas.style.cursor = over ? 'grab' : 'default';
+        canvas.style.cursor = over ? 'grab' : 'ew-resize';
         render();
       }
       return;
     }
 
-    let newO = fromCanvasX(x);
-    newO = Math.max(1.5, Math.min(DEFAULTS.maxO, Math.round(newO * 2) / 2));
+    if (state.dragMode === 'object') {
+      let newO = fromCanvasX(x);
+      newO = Math.max(1.5, Math.min(DEFAULTS.maxO, Math.round(newO * 2) / 2));
 
-    let newHo = fromCanvasY(y);
-    newHo = Math.max(0.8, Math.min(9.0, Math.round(newHo * 10) / 10));
+      let newHo = fromCanvasY(y);
+      newHo = Math.max(0.8, Math.min(9.0, Math.round(newHo * 10) / 10));
 
-    state.o = newO;
-    state.ho = newHo;
-    render();
+      state.o = newO;
+      state.ho = newHo;
+      render();
+      return;
+    }
+
+    if (state.dragMode === 'pan') {
+      const dx = e.clientX - state.panStartClientX;
+      state.panX = Math.max(-320, Math.min(320, state.panStartVal - dx));
+      render();
+    }
   });
 
   function stopDrag() {
-    if (state.dragging) {
-      state.dragging = false;
+    if (state.dragMode) {
+      state.dragMode = null;
       canvas.style.cursor = state.hoveringObject ? 'grab' : 'default';
       render();
     }
@@ -639,7 +670,7 @@
   canvas.addEventListener('pointerup', stopDrag);
   canvas.addEventListener('pointercancel', stopDrag);
 
-  // --- Sliders & Reset ---
+  // --- Sliders, Pan & Reset ---
   sliderF.addEventListener('input', () => {
     state.fMag = parseFloat(sliderF.value);
     render();
@@ -650,10 +681,25 @@
     render();
   });
 
+  if (sliderPan) {
+    sliderPan.addEventListener('input', () => {
+      state.panX = parseFloat(sliderPan.value);
+      render();
+    });
+  }
+
+  if (btnCenter) {
+    btnCenter.addEventListener('click', () => {
+      state.panX = 0;
+      render();
+    });
+  }
+
   btnReset.addEventListener('click', () => {
     state.fMag = DEFAULTS.fMag;
     state.o = DEFAULTS.o;
     state.ho = DEFAULTS.ho;
+    state.panX = 0;
     render();
   });
 

@@ -27,6 +27,13 @@
         <canvas id="opticsCanvas"></canvas>
       </div>
 
+      <!-- Horizontal Pan Bar (ideal for mobile & wide rays) -->
+      <div class="pan-bar">
+        <span class="pan-label">← Mover vista →</span>
+        <input id="sliderPan" type="range" min="-320" max="320" step="5" value="0" aria-label="Mover vista horizontalmente" />
+        <button id="btnCenter" class="btn-center" type="button">Centrar</button>
+      </div>
+
       <!-- Inline Live Readout Strip -->
       <div class="readout-strip">
         <div class="readout-values">
