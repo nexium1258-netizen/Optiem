@@ -25,13 +25,15 @@
   const ctx = canvas.getContext('2d');
   const canvasWrapper = document.getElementById('canvasWrapper');
 
-  const valF = document.getElementById('valF');
-  const valR = document.getElementById('valR');
-  const valO = document.getElementById('valO');
-  const valI = document.getElementById('valI');
-  const valA = document.getElementById('valA');
-  const valHi = document.getElementById('valHi');
+  const inputF = document.getElementById('inputF');
+  const inputR = document.getElementById('inputR');
+  const inputO = document.getElementById('inputO');
+  const inputI = document.getElementById('inputI');
+  const inputA = document.getElementById('inputA');
+  const inputHo = document.getElementById('inputHo');
+  const inputHi = document.getElementById('inputHi');
   const readoutSummary = document.getElementById('readoutSummary');
+  const readoutFeedback = document.getElementById('readoutFeedback');
 
   const ruleOriRight = document.getElementById('ruleOriRight');
   const ruleOriInv = document.getElementById('ruleOriInv');
@@ -45,11 +47,25 @@
 
   const sliderF = document.getElementById('sliderF');
   const sliderO = document.getElementById('sliderO');
+  const sliderHo = document.getElementById('sliderHo');
   const sliderPan = document.getElementById('sliderPan');
   const btnCenter = document.getElementById('btnCenter');
   const sliderFLabel = document.getElementById('sliderFLabel');
   const sliderOLabel = document.getElementById('sliderOLabel');
+  const sliderHoLabel = document.getElementById('sliderHoLabel');
   const btnReset = document.getElementById('btnReset');
+
+  let feedbackTimer = null;
+  function showFeedback(msg) {
+    if (!readoutFeedback) return;
+    readoutFeedback.textContent = msg;
+    clearTimeout(feedbackTimer);
+    if (msg) {
+      feedbackTimer = setTimeout(() => {
+        readoutFeedback.textContent = '';
+      }, 3800);
+    }
+  }
 
   // --- Canvas Geometry ---
   let width = 1100;
@@ -128,16 +144,26 @@
     };
   }
 
+  // Helper to update an input only if the user isn't currently typing inside it
+  function setInputVal(el, valStr) {
+    if (el && document.activeElement !== el) {
+      el.value = valStr;
+    }
+  }
+
   // --- Update UI Readouts & 3-Column Rules ---
   function updateUI(opt) {
-    sliderF.value = state.fMag;
-    sliderO.value = state.o;
+    sliderF.value = Math.max(4, Math.min(15, state.fMag));
+    sliderO.value = Math.max(1.5, Math.min(DEFAULTS.maxO, state.o));
+    if (sliderHo) sliderHo.value = Math.max(0.5, Math.min(10, state.ho));
     sliderFLabel.textContent = `${opt.f.toFixed(1)} cm`;
     sliderOLabel.textContent = `${opt.o.toFixed(1)} cm`;
+    if (sliderHoLabel) sliderHoLabel.textContent = `${opt.ho.toFixed(1)} cm`;
 
-    valF.textContent = `${opt.f.toFixed(1)} cm`;
-    valR.textContent = `${opt.R.toFixed(1)} cm`;
-    valO.textContent = `${opt.o.toFixed(1)} cm`;
+    setInputVal(inputF, opt.f.toFixed(1));
+    setInputVal(inputR, opt.R.toFixed(1));
+    setInputVal(inputO, opt.o.toFixed(1));
+    setInputVal(inputHo, opt.ho.toFixed(1));
 
     [
       ruleOriRight, ruleOriInv,
@@ -150,16 +176,22 @@
     else ruleMirrorConcave.classList.add('active-rule');
 
     if (opt.atFocus) {
-      valI.textContent = '∞';
-      valA.textContent = '∞';
-      valHi.textContent = '∞';
+      setInputVal(inputI, '');
+      setInputVal(inputA, '');
+      setInputVal(inputHi, '');
+      if (inputI) inputI.placeholder = '∞';
+      if (inputA) inputA.placeholder = '∞';
+      if (inputHi) inputHi.placeholder = '∞';
       readoutSummary.textContent = 'No se forma imagen (imagen en el infinito).';
       return;
     }
 
-    valI.textContent = `${opt.i.toFixed(1)} cm`;
-    valA.textContent = `${opt.A > 0 ? '+' : ''}${opt.A.toFixed(2)}`;
-    valHi.textContent = `${opt.hi > 0 ? '+' : ''}${opt.hi.toFixed(1)} cm`;
+    if (inputI) inputI.placeholder = '';
+    if (inputA) inputA.placeholder = '';
+    if (inputHi) inputHi.placeholder = '';
+    setInputVal(inputI, opt.i.toFixed(1));
+    setInputVal(inputA, opt.A.toFixed(2));
+    setInputVal(inputHi, opt.hi.toFixed(1));
 
     const nature = opt.isReal ? 'Real' : 'Virtual';
     const orient = opt.A > 0 ? 'derecha' : 'invertida';
@@ -670,16 +702,116 @@
   canvas.addEventListener('pointerup', stopDrag);
   canvas.addEventListener('pointercancel', stopDrag);
 
+  // --- Direct Editable Inline Inputs (f, R, o, i, A, ho, hi) ---
+  function bindNumericEdit(el, handler) {
+    if (!el) return;
+    const apply = () => {
+      const num = parseFloat(el.value);
+      if (Number.isFinite(num)) {
+        handler(num);
+      }
+      render();
+    };
+    el.addEventListener('change', apply);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.blur();
+      }
+    });
+  }
+
+  bindNumericEdit(inputF, (val) => {
+    if (val === 0) { showFeedback('f no puede ser 0.'); return; }
+    state.fMag = Math.max(1, Math.min(30, Math.abs(val)));
+    showFeedback('');
+  });
+
+  bindNumericEdit(inputR, (val) => {
+    if (val === 0) { showFeedback('R no puede ser 0.'); return; }
+    state.fMag = Math.max(1, Math.min(30, Math.abs(val) / 2));
+    showFeedback('');
+  });
+
+  bindNumericEdit(inputO, (val) => {
+    if (val <= 0) { showFeedback('o debe ser positivo (Z.R +).'); return; }
+    state.o = Math.max(0.5, Math.min(60, val));
+    showFeedback('');
+  });
+
+  bindNumericEdit(inputHo, (val) => {
+    if (val <= 0) { showFeedback('h_o debe ser mayor que 0.'); return; }
+    state.ho = Math.max(0.2, Math.min(20, val));
+    showFeedback('');
+  });
+
+  bindNumericEdit(inputI, (val) => {
+    const f = isConvex ? -state.fMag : state.fMag;
+    if (val === 0 || Math.abs(val - f) < 1e-6) {
+      showFeedback('Valor de i no válido para este foco.');
+      return;
+    }
+    const newO = (f * val) / (val - f);
+    if (newO <= 0 || !Number.isFinite(newO)) {
+      showFeedback(
+        isConvex
+          ? 'En un espejo convexo, i siempre está entre f y 0.'
+          : 'En un espejo cóncavo, i no puede estar entre 0 y f.'
+      );
+      return;
+    }
+    state.o = Math.max(0.5, Math.min(60, newO));
+    showFeedback('');
+  });
+
+  bindNumericEdit(inputA, (val) => {
+    if (val === 0) { showFeedback('A no puede ser 0.'); return; }
+    const f = isConvex ? -state.fMag : state.fMag;
+    const newO = f * (1 - 1 / val);
+    if (newO <= 0 || !Number.isFinite(newO)) {
+      showFeedback(
+        isConvex
+          ? 'En un espejo convexo, A siempre cumple 0 < A < 1.'
+          : 'En un espejo cóncavo, A no puede estar entre 0 y 1.'
+      );
+      return;
+    }
+    state.o = Math.max(0.5, Math.min(60, newO));
+    showFeedback('');
+  });
+
+  bindNumericEdit(inputHi, (val) => {
+    const opt = computeOptics();
+    if (opt.atFocus || !Number.isFinite(opt.A) || opt.A === 0) {
+      showFeedback('No hay imagen definida en el foco.');
+      return;
+    }
+    const newHo = Math.abs(val / opt.A);
+    if (newHo <= 0) { showFeedback('h_i debe ser distinto de 0.'); return; }
+    state.ho = Math.max(0.2, Math.min(20, newHo));
+    showFeedback('');
+  });
+
   // --- Sliders, Pan & Reset ---
   sliderF.addEventListener('input', () => {
     state.fMag = parseFloat(sliderF.value);
+    showFeedback('');
     render();
   });
 
   sliderO.addEventListener('input', () => {
     state.o = parseFloat(sliderO.value);
+    showFeedback('');
     render();
   });
+
+  if (sliderHo) {
+    sliderHo.addEventListener('input', () => {
+      state.ho = parseFloat(sliderHo.value);
+      showFeedback('');
+      render();
+    });
+  }
 
   if (sliderPan) {
     sliderPan.addEventListener('input', () => {
@@ -700,6 +832,7 @@
     state.o = DEFAULTS.o;
     state.ho = DEFAULTS.ho;
     state.panX = 0;
+    showFeedback('');
     render();
   });
 

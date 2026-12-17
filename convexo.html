@@ -34,18 +34,22 @@
         <button id="btnCenter" class="btn-center" type="button">Centrar</button>
       </div>
 
-      <!-- Inline Live Readout Strip -->
+      <!-- Inline Live Editable Readout Strip -->
       <div class="readout-strip">
         <div class="readout-values">
-          <span class="readout-item"><em>f</em> = <strong id="valF">-10.0 cm</strong></span>
-          <span class="readout-item"><em>R</em> = <strong id="valR">-20.0 cm</strong></span>
-          <span class="readout-item"><em>o</em> = <strong id="valO">18.0 cm</strong></span>
-          <span class="readout-item"><em>i</em> = <strong id="valI">-6.4 cm</strong></span>
-          <span class="readout-item"><em>A</em> = <strong id="valA">+0.36</strong></span>
-          <span class="readout-item"><em>h<sub>i</sub></em> = <strong id="valHi">+1.4 cm</strong></span>
-          <span class="readout-summary" id="readoutSummary">La imagen es: Virtual, derecha y de menor tamaño que el objeto.</span>
+          <label class="readout-item"><em>f</em> = <input id="inputF" class="inline-num" type="number" step="0.5" value="-10.0" /><span>cm</span></label>
+          <label class="readout-item"><em>R</em> = <input id="inputR" class="inline-num" type="number" step="1" value="-20.0" /><span>cm</span></label>
+          <label class="readout-item"><em>o</em> = <input id="inputO" class="inline-num" type="number" step="0.5" value="18.0" /><span>cm</span></label>
+          <label class="readout-item"><em>i</em> = <input id="inputI" class="inline-num" type="number" step="0.5" value="-6.4" /><span>cm</span></label>
+          <label class="readout-item"><em>A</em> = <input id="inputA" class="inline-num" type="number" step="0.05" value="0.36" /></label>
+          <label class="readout-item"><em>h<sub>o</sub></em> = <input id="inputHo" class="inline-num" type="number" step="0.2" value="4.0" /><span>cm</span></label>
+          <label class="readout-item"><em>h<sub>i</sub></em> = <input id="inputHi" class="inline-num" type="number" step="0.2" value="1.4" /><span>cm</span></label>
         </div>
-        <div class="readout-hint">Arrastra el objeto (horizontal y verticalmente)</div>
+        <div class="readout-meta">
+          <span class="readout-summary" id="readoutSummary">La imagen es: Virtual, derecha y de menor tamaño que el objeto.</span>
+          <span class="readout-feedback" id="readoutFeedback" aria-live="polite"></span>
+          <span class="readout-hint">Edita cualquier dato o arrastra el objeto</span>
+        </div>
       </div>
 
       <!-- 3-Column UNI Analysis Rules -->
@@ -101,6 +105,11 @@
       <div class="slider-group">
         <label for="sliderO">Distancia objeto <em>o</em>: <strong id="sliderOLabel">18.0 cm</strong></label>
         <input id="sliderO" type="range" min="1.5" max="32" step="0.5" value="18" />
+      </div>
+
+      <div class="slider-group">
+        <label for="sliderHo">Altura objeto <em>h<sub>o</sub></em>: <strong id="sliderHoLabel">4.0 cm</strong></label>
+        <input id="sliderHo" type="range" min="0.5" max="10" step="0.2" value="4.0" />
       </div>
 
       <div class="controls-actions">
