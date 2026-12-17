@@ -1,13 +1,17 @@
 (() => {
   'use strict';
 
-  const DEFAULTS = { fMag: 10.0, o: 23.5, ho: 3.5, maxO: 42 };
+  const isDiverging = document.body.dataset.lens === 'diverging';
+
+  const DEFAULTS = isDiverging
+    ? { fMag: 10.0, o: 18.0, ho: 4.0, maxO: 42 }
+    : { fMag: 10.0, o: 23.5, ho: 3.5, maxO: 42 };
 
   const state = {
-    fMag: DEFAULTS.fMag,   // distancia focal f > 0 (cm)
+    fMag: DEFAULTS.fMag,   // |f| (cm)
     o: DEFAULTS.o,         // distancia objeto o > 0 (cm, a la izquierda en Z.V)
     ho: DEFAULTS.ho,       // altura del objeto (cm)
-    lensShape: 'lens',     // 'lens' (biconvexa) | 'arrow' (flecha bidireccional)
+    lensShape: 'lens',     // 'lens' (biconvexa/bicóncava) | 'arrow' (flecha)
     panX: 0,
     dragMode: null,        // 'object' | 'pan' | null
     panStartClientX: 0,
@@ -38,6 +42,8 @@
   const ruleSizeBigger = document.getElementById('ruleSizeBigger');
   const ruleSizeSmaller = document.getElementById('ruleSizeSmaller');
   const ruleSizeEqual = document.getElementById('ruleSizeEqual');
+  const ruleLensConv = document.getElementById('ruleLensConv');
+  const ruleLensDiv = document.getElementById('ruleLensDiv');
   const ruleSignReal = document.getElementById('ruleSignReal');
   const ruleSignVirtual = document.getElementById('ruleSignVirtual');
 
@@ -110,12 +116,12 @@
     return (axisY - py) / scale;
   }
 
-  // --- Physics Engine (Thin Converging Lens, UNI Sign Convention) ---
+  // --- Physics Engine (Thin Lens, UNI Sign Convention) ---
   function computeOptics() {
-    const f = state.fMag;       // f > 0 (cm)
-    const P = 100 / f;          // P = 1 / f_m = 100 / f_cm (Dioptrías, m^-1)
+    const f = isDiverging ? -state.fMag : state.fMag; // cm
+    const P = 100 / f;                                // Dioptrías (m^-1)
     const { o, ho } = state;
-    const atFocus = Math.abs(o - f) < 0.12;
+    const atFocus = !isDiverging && Math.abs(o - f) < 0.12;
 
     if (atFocus) {
       return {
@@ -156,7 +162,10 @@
     sliderO.value = Math.max(1.5, Math.min(DEFAULTS.maxO, state.o));
     sliderHo.value = Math.max(0.5, Math.min(10, state.ho));
     sliderFLabel.textContent = `${opt.f.toFixed(1)} cm`;
-    if (sliderPLabel) sliderPLabel.textContent = `(P = +${opt.P.toFixed(1)} D)`;
+    if (sliderPLabel) {
+      const sign = opt.P > 0 ? '+' : '';
+      sliderPLabel.textContent = `(P = ${sign}${opt.P.toFixed(1)} D)`;
+    }
     sliderOLabel.textContent = `${opt.o.toFixed(1)} cm`;
     sliderHoLabel.textContent = `${opt.ho.toFixed(1)} cm`;
 
@@ -168,8 +177,12 @@
     [
       ruleOriRight, ruleOriInv,
       ruleSizeBigger, ruleSizeSmaller, ruleSizeEqual,
+      ruleLensConv, ruleLensDiv,
       ruleSignReal, ruleSignVirtual,
-    ].forEach((el) => el.classList.remove('active-rule'));
+    ].forEach((el) => el && el.classList.remove('active-rule'));
+
+    if (isDiverging && ruleLensDiv) ruleLensDiv.classList.add('active-rule');
+    if (!isDiverging && ruleLensConv) ruleLensConv.classList.add('active-rule');
 
     if (opt.atFocus) {
       setInputVal(inputI, '');
@@ -260,7 +273,6 @@
 
   function drawAxisAndPoints(opt) {
     ctx.save();
-    // Principal optical axis
     ctx.strokeStyle = '#94a3b8';
     ctx.lineWidth = 1.25;
     ctx.beginPath();
@@ -276,12 +288,13 @@
     ctx.textAlign = 'right';
     ctx.fillText('Z.R (+)', width - 14, 22);
 
+    const fAbs = Math.abs(opt.f);
     const pts = [
-      { x: lx - 2 * opt.f * scale, label: 'C', secondary: true },
-      { x: lx - opt.f * scale, label: 'F', secondary: false },
+      { x: lx - 2 * fAbs * scale, label: 'C', secondary: true },
+      { x: lx - fAbs * scale, label: 'F', secondary: false },
       { x: lx, label: 'O', secondary: false },
-      { x: lx + opt.f * scale, label: "F'", secondary: false },
-      { x: lx + 2 * opt.f * scale, label: "C'", secondary: true },
+      { x: lx + fAbs * scale, label: "F'", secondary: false },
+      { x: lx + 2 * fAbs * scale, label: "C'", secondary: true },
     ];
 
     pts.forEach((p) => {
@@ -307,16 +320,13 @@
     ctx.restore();
   }
 
-  function drawConvergingLens() {
+  function drawLens() {
     const halfH = Math.min(height * 0.44, 205);
     const topY = axisY - halfH;
     const botY = axisY + halfH;
 
     ctx.save();
     if (state.lensShape === 'lens') {
-      // Original biconvex glass lens shape
-      const bulge = Math.min(28, Math.max(16, halfH * 0.14));
-
       // Subtle vertical symmetry line through O
       ctx.strokeStyle = '#cbd5e1';
       ctx.lineWidth = 1;
@@ -327,56 +337,101 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Glass body fill
-      ctx.beginPath();
-      ctx.moveTo(lx, topY);
-      ctx.quadraticCurveTo(lx + bulge, axisY, lx, botY);
-      ctx.quadraticCurveTo(lx - bulge, axisY, lx, topY);
-      ctx.closePath();
+      if (!isDiverging) {
+        // Biconvex converging lens
+        const bulge = Math.min(28, Math.max(16, halfH * 0.14));
+        ctx.beginPath();
+        ctx.moveTo(lx, topY);
+        ctx.quadraticCurveTo(lx + bulge, axisY, lx, botY);
+        ctx.quadraticCurveTo(lx - bulge, axisY, lx, topY);
+        ctx.closePath();
 
-      const grad = ctx.createLinearGradient(lx - bulge, axisY, lx + bulge, axisY);
-      grad.addColorStop(0, 'rgba(186, 230, 253, 0.55)');
-      grad.addColorStop(0.5, 'rgba(224, 242, 254, 0.85)');
-      grad.addColorStop(1, 'rgba(125, 211, 252, 0.55)');
-      ctx.fillStyle = grad;
-      ctx.fill();
+        const grad = ctx.createLinearGradient(lx - bulge, axisY, lx + bulge, axisY);
+        grad.addColorStop(0, 'rgba(186, 230, 253, 0.55)');
+        grad.addColorStop(0.5, 'rgba(224, 242, 254, 0.85)');
+        grad.addColorStop(1, 'rgba(125, 211, 252, 0.55)');
+        ctx.fillStyle = grad;
+        ctx.fill();
 
-      ctx.strokeStyle = '#1d4ed8';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
+        ctx.strokeStyle = '#1d4ed8';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      } else {
+        // Biconcave diverging lens (wide top/bottom edges, thin waist at center)
+        const edgeHalf = Math.min(22, Math.max(14, halfH * 0.11));
+        const waistHalf = 5;
+
+        ctx.beginPath();
+        ctx.moveTo(lx - edgeHalf, topY);
+        ctx.lineTo(lx + edgeHalf, topY);
+        ctx.quadraticCurveTo(lx + waistHalf, axisY, lx + edgeHalf, botY);
+        ctx.lineTo(lx - edgeHalf, botY);
+        ctx.quadraticCurveTo(lx - waistHalf, axisY, lx - edgeHalf, topY);
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(lx - edgeHalf, axisY, lx + edgeHalf, axisY);
+        grad.addColorStop(0, 'rgba(186, 230, 253, 0.55)');
+        grad.addColorStop(0.5, 'rgba(224, 242, 254, 0.85)');
+        grad.addColorStop(1, 'rgba(125, 211, 252, 0.55)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.strokeStyle = '#1d4ed8';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
     } else {
-      // Bidirectional arrow symbol (flecha bidireccional ↕)
+      // Symbolic arrow representation
       const col = '#1d4ed8';
       ctx.strokeStyle = col;
-      ctx.fillStyle = col;
       ctx.lineWidth = 3.2;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // Vertical shaft
-      ctx.beginPath();
-      ctx.moveTo(lx, topY + 4);
-      ctx.lineTo(lx, botY - 4);
-      ctx.stroke();
+      if (!isDiverging) {
+        // Converging lens: outward arrowheads ↕
+        ctx.beginPath();
+        ctx.moveTo(lx, topY + 4);
+        ctx.lineTo(lx, botY - 4);
+        ctx.stroke();
 
-      // Top arrowhead (open chevron like UNI/Vascak)
-      ctx.beginPath();
-      ctx.moveTo(lx - 10, topY + 16);
-      ctx.lineTo(lx, topY + 2);
-      ctx.lineTo(lx + 10, topY + 16);
-      ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(lx - 10, topY + 16);
+        ctx.lineTo(lx, topY + 2);
+        ctx.lineTo(lx + 10, topY + 16);
+        ctx.stroke();
 
-      // Bottom arrowhead
-      ctx.beginPath();
-      ctx.moveTo(lx - 10, botY - 16);
-      ctx.lineTo(lx, botY - 2);
-      ctx.lineTo(lx + 10, botY - 16);
-      ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(lx - 10, botY - 16);
+        ctx.lineTo(lx, botY - 2);
+        ctx.lineTo(lx + 10, botY - 16);
+        ctx.stroke();
+      } else {
+        // Diverging lens: inverted arrowheads (Y at top, ʌ at bottom)
+        ctx.beginPath();
+        ctx.moveTo(lx, topY + 16);
+        ctx.lineTo(lx, botY - 16);
+        ctx.stroke();
+
+        // Top inverted V (opening upward)
+        ctx.beginPath();
+        ctx.moveTo(lx - 10, topY + 2);
+        ctx.lineTo(lx, topY + 16);
+        ctx.lineTo(lx + 10, topY + 2);
+        ctx.stroke();
+
+        // Bottom inverted ^ (opening downward)
+        ctx.beginPath();
+        ctx.moveTo(lx - 10, botY - 2);
+        ctx.lineTo(lx, botY - 16);
+        ctx.lineTo(lx + 10, botY - 2);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
 
-  function drawPrincipalRays(opt) {
+  function drawConvergingRays(opt) {
     const ox = objToCanvasX(opt.o);
     const oy = toCanvasY(opt.ho);
     const fLeftX = lx - opt.f * scale;
@@ -384,33 +439,29 @@
     const ix = opt.atFocus ? null : imgToCanvasX(opt.i);
     const iy = opt.atFocus ? null : toCanvasY(opt.hi);
 
-    // 1. RED RAY — Parallel to axis -> refracts through F' (right focus)
+    // 1. RED RAY — Parallel -> through F'
     {
       const col = '#b91c1c';
       drawLineWithArrow(ox, oy, lx, oy, col, false, 0.52);
-
       const refEnd = extendToEdge(lx, oy, fRightX, axisY);
       drawLineWithArrow(lx, oy, refEnd.x, refEnd.y, col, false, 0.16);
-
       if (opt.isVirtual) {
-        // Dashed extension backward into Z.V (-) to virtual image tip
         drawLineWithArrow(lx, oy, ix, iy, col, true, null);
       }
     }
 
-    // 2. GREEN RAY — Through optical center O -> passes straight without deviation
+    // 2. GREEN RAY — Through O -> straight without deviation
     {
       const col = '#166534';
       const end = extendToEdge(ox, oy, lx, axisY);
       drawLineWithArrow(ox, oy, lx, axisY, col, false, 0.52);
       drawLineWithArrow(lx, axisY, end.x, end.y, col, false, 0.16);
-
       if (opt.isVirtual) {
         drawLineWithArrow(ox, oy, ix, iy, col, true, null);
       }
     }
 
-    // 3. MAGENTA RAY — Through left focus F -> refracts parallel to axis
+    // 3. MAGENTA RAY — Through F -> parallel
     if (!opt.atFocus) {
       const col = '#a21caf';
       const denom = fLeftX - ox;
@@ -418,14 +469,55 @@
         const yHit = oy + ((axisY - oy) * (lx - ox)) / denom;
         if (Math.abs(yHit - axisY) < height * 1.4) {
           drawLineWithArrow(ox, oy, lx, yHit, col, false, 0.52);
-          // Refracted horizontally into Z.R (+)
           drawLineWithArrow(lx, yHit, width, yHit, col, false, 0.36);
-
           if (opt.isVirtual) {
-            // Dashed extension horizontally left into Z.V (-) to virtual image tip
             drawLineWithArrow(lx, yHit, ix, iy, col, true, null);
           }
         }
+      }
+    }
+  }
+
+  function drawDivergingRays(opt) {
+    const ox = objToCanvasX(opt.o);
+    const oy = toCanvasY(opt.ho);
+    const fAbs = Math.abs(opt.f);
+    const fLeftX = lx - fAbs * scale;
+    const fRightX = lx + fAbs * scale;
+    const ix = imgToCanvasX(opt.i);
+    const iy = toCanvasY(opt.hi);
+
+    // 1. RED RAY — Parallel -> diverges as if from left focus F
+    {
+      const col = '#b91c1c';
+      drawLineWithArrow(ox, oy, lx, oy, col, false, 0.52);
+      const refEnd = extendToEdge(fLeftX, axisY, lx, oy);
+      drawLineWithArrow(lx, oy, refEnd.x, refEnd.y, col, false, 0.16);
+      // Dashed virtual extension from lens back to left focus F (passes through virtual image tip)
+      drawLineWithArrow(lx, oy, fLeftX, axisY, col, true, null);
+    }
+
+    // 2. GREEN RAY — Through optical center O -> straight without deviation (passes through image tip)
+    {
+      const col = '#166534';
+      const end = extendToEdge(ox, oy, lx, axisY);
+      drawLineWithArrow(ox, oy, lx, axisY, col, false, 0.45);
+      drawLineWithArrow(lx, axisY, end.x, end.y, col, false, 0.16);
+    }
+
+    // 3. MAGENTA RAY — Aimed toward right focus F' -> refracts parallel to axis
+    {
+      const col = '#a21caf';
+      const denom = fRightX - ox;
+      if (Math.abs(denom) > 0.5) {
+        const yHit = oy + ((axisY - oy) * (lx - ox)) / denom;
+        drawLineWithArrow(ox, oy, lx, yHit, col, false, 0.52);
+        // Faint dashed guide showing aim toward F'
+        drawLineWithArrow(lx, yHit, fRightX, axisY, col, true, null, 0.35);
+        // Refracted horizontally into Z.R (+)
+        drawLineWithArrow(lx, yHit, width, yHit, col, false, 0.36);
+        // Dashed virtual extension horizontally left to virtual image tip
+        drawLineWithArrow(lx, yHit, ix, iy, col, true, null);
       }
     }
   }
@@ -474,10 +566,12 @@
     ctx.fillRect(0, 0, width, height);
 
     drawAxisAndPoints(opt);
-    drawConvergingLens();
-    drawPrincipalRays(opt);
+    drawLens();
 
-    // Object arrow (always left of lens)
+    if (isDiverging) drawDivergingRays(opt);
+    else drawConvergingRays(opt);
+
+    // Object arrow
     const ox = objToCanvasX(opt.o);
     const oy = toCanvasY(opt.ho);
     drawArrowVector(ox, axisY, oy, '#111827', 'Objeto', false);
@@ -605,14 +699,14 @@
   }
 
   bindNumericEdit(inputF, (val) => {
-    if (val <= 0) { showFeedback('En una lente convergente, f debe ser positivo.'); return; }
-    state.fMag = Math.max(2, Math.min(40, val));
+    if (val === 0) { showFeedback('f no puede ser 0.'); return; }
+    state.fMag = Math.max(2, Math.min(40, Math.abs(val)));
     showFeedback('');
   });
 
   bindNumericEdit(inputP, (val) => {
-    if (val <= 0) { showFeedback('En una lente convergente, P debe ser positivo (+D).'); return; }
-    const fCm = 100 / val;
+    if (val === 0) { showFeedback('P no puede ser 0.'); return; }
+    const fCm = 100 / Math.abs(val);
     state.fMag = Math.max(2, Math.min(40, fCm));
     showFeedback('');
   });
@@ -630,14 +724,18 @@
   });
 
   bindNumericEdit(inputI, (val) => {
-    const f = state.fMag;
+    const f = isDiverging ? -state.fMag : state.fMag;
     if (val === 0 || Math.abs(val - f) < 1e-6) {
       showFeedback('Valor de i no válido para este foco.');
       return;
     }
     const newO = (f * val) / (val - f);
     if (newO <= 0 || !Number.isFinite(newO)) {
-      showFeedback('En una lente convergente, i no puede estar entre 0 y f.');
+      showFeedback(
+        isDiverging
+          ? 'En una lente divergente, i siempre está entre f y 0.'
+          : 'En una lente convergente, i no puede estar entre 0 y f.'
+      );
       return;
     }
     state.o = Math.max(0.5, Math.min(60, newO));
@@ -646,10 +744,14 @@
 
   bindNumericEdit(inputA, (val) => {
     if (val === 0) { showFeedback('A no puede ser 0.'); return; }
-    const f = state.fMag;
+    const f = isDiverging ? -state.fMag : state.fMag;
     const newO = f * (1 - 1 / val);
     if (newO <= 0 || !Number.isFinite(newO)) {
-      showFeedback('En una lente convergente, A no puede estar entre 0 y 1.');
+      showFeedback(
+        isDiverging
+          ? 'En una lente divergente, A siempre cumple 0 < A < 1.'
+          : 'En una lente convergente, A no puede estar entre 0 y 1.'
+      );
       return;
     }
     state.o = Math.max(0.5, Math.min(60, newO));

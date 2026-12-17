@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lentes Divergentes — Óptica UNI Admisión</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-lens="diverging">
+  <main class="page-shell">
+    <!-- Minimal Navigation Header -->
+    <header class="lab-nav">
+      <a class="back-link" href="index.html">← Volver a Óptica</a>
+      <div class="nav-title">
+        <span class="nav-badge">#3</span>
+        <h1>Lentes divergentes</h1>
+      </div>
+      <!-- Lens Shape Toggle: Bicóncava vs Flecha divergente -->
+      <div class="shape-toggle" role="group" aria-label="Forma de la lente">
+        <button id="btnShapeLens" class="shape-btn active" type="button" title="Forma original de lente bicóncava">
+          ⬭ Lente
+        </button>
+        <button id="btnShapeArrow" class="shape-btn" type="button" title="Representación simbólica de flecha divergente">
+          ⇕ Flecha
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Simulation + Data Card -->
+    <section class="lab-card">
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="opticsCanvas"></canvas>
+      </div>
+
+      <!-- Horizontal Pan Bar (ideal for mobile & wide rays) -->
+      <div class="pan-bar">
+        <span class="pan-label">← Mover vista →</span>
+        <input id="sliderPan" type="range" min="-320" max="320" step="5" value="0" aria-label="Mover vista horizontalmente" />
+        <button id="btnCenter" class="btn-center" type="button">Centrar</button>
+      </div>
+
+      <!-- Inline Live Editable Readout Strip (includes Potencia óptica P en Dioptrías) -->
+      <div class="readout-strip">
+        <div class="readout-values">
+          <label class="readout-item"><em>f</em> = <input id="inputF" class="inline-num" type="number" step="0.5" value="-10.0" /><span>cm</span></label>
+          <label class="readout-item" title="Potencia óptica P = 1 / f (f en metros)"><em>P</em> = <input id="inputP" class="inline-num" type="number" step="0.5" value="-10.0" /><span>D</span></label>
+          <label class="readout-item"><em>o</em> = <input id="inputO" class="inline-num" type="number" step="0.5" value="18.0" /><span>cm</span></label>
+          <label class="readout-item"><em>i</em> = <input id="inputI" class="inline-num" type="number" step="0.5" value="-6.4" /><span>cm</span></label>
+          <label class="readout-item"><em>A</em> = <input id="inputA" class="inline-num" type="number" step="0.05" value="0.36" /></label>
+          <label class="readout-item"><em>h<sub>o</sub></em> = <input id="inputHo" class="inline-num" type="number" step="0.2" value="4.0" /><span>cm</span></label>
+          <label class="readout-item"><em>h<sub>i</sub></em> = <input id="inputHi" class="inline-num" type="number" step="0.2" value="1.4" /><span>cm</span></label>
+        </div>
+        <div class="readout-meta">
+          <span class="readout-summary" id="readoutSummary">La imagen es: Virtual, derecha y de menor tamaño que el objeto.</span>
+          <span class="readout-feedback" id="readoutFeedback" aria-live="polite"></span>
+          <span class="readout-hint">P = 1/f (m⁻¹ = D) · Edita cualquier dato o arrastra el objeto</span>
+        </div>
+      </div>
+
+      <!-- 3-Column UNI Analysis Rules -->
+      <div class="analysis-grid">
+        <div class="analysis-col">
+          <h2 class="col-title">ORIENTACIÓN (<em>A</em> = −<em>i</em>/<em>o</em>)</h2>
+          <div class="rule-row" id="ruleOriRight">
+            Si: <em>A</em> &gt; 0 ⇒ Imagen <em>derecha</em>
+          </div>
+          <div class="rule-row" id="ruleOriInv">
+            Si: <em>A</em> &lt; 0 ⇒ Imagen <em>invertida</em>
+          </div>
+        </div>
+
+        <div class="analysis-col">
+          <h2 class="col-title">TAMAÑO RELATIVO (|<em>A</em>| = |<em>i</em>|/<em>o</em>)</h2>
+          <div class="rule-row" id="ruleSizeBigger">
+            Si: |<em>A</em>| &gt; 1 ⇒ <strong>Mayor tamaño</strong> que el objeto
+          </div>
+          <div class="rule-row" id="ruleSizeSmaller">
+            Si: |<em>A</em>| &lt; 1 ⇒ <strong>Menor tamaño</strong> que el objeto
+          </div>
+          <div class="rule-row" id="ruleSizeEqual">
+            Si: |<em>A</em>| = 1 ⇒ <strong>Igual tamaño</strong> que el objeto
+          </div>
+        </div>
+
+        <div class="analysis-col">
+          <h2 class="col-title">NATURALEZA Y POTENCIA (<em>f</em>, <em>P</em>, <em>i</em>)</h2>
+          <div class="rule-row" id="ruleLensConv">
+            <strong><em>f</em> &gt; 0 (+), <em>P</em> &gt; 0 (+): Lente convergente</strong>
+          </div>
+          <div class="rule-row active-rule" id="ruleLensDiv">
+            <strong><em>f</em> &lt; 0 (−), <em>P</em> &lt; 0 (−): Lente divergente</strong>
+          </div>
+          <div class="rule-row" id="ruleSignReal">
+            <strong><em>i</em> &gt; 0 (+): Imagen real (en Z.R)</strong>
+          </div>
+          <div class="rule-row" id="ruleSignVirtual">
+            <strong><em>i</em> &lt; 0 (−): Imagen virtual (en Z.V)</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Sliders & Reset Card -->
+    <section class="controls-bar">
+      <div class="slider-group">
+        <label for="sliderF">Distancia focal <em>f</em>: <strong id="sliderFLabel">-10.0 cm</strong> <small class="muted" id="sliderPLabel">(P = -10.0 D)</small></label>
+        <input id="sliderF" type="range" min="4" max="20" step="0.5" value="10" />
+      </div>
+
+      <div class="slider-group">
+        <label for="sliderO">Distancia objeto <em>o</em>: <strong id="sliderOLabel">18.0 cm</strong></label>
+        <input id="sliderO" type="range" min="1.5" max="42" step="0.5" value="18" />
+      </div>
+
+      <div class="slider-group">
+        <label for="sliderHo">Altura objeto <em>h<sub>o</sub></em>: <strong id="sliderHoLabel">4.0 cm</strong></label>
+        <input id="sliderHo" type="range" min="0.5" max="10" step="0.2" value="4.0" />
+      </div>
+
+      <div class="controls-actions">
+        <button id="btnReset" class="btn-reset" type="button">Reiniciar</button>
+      </div>
+    </section>
+
+    <footer class="lab-footer">
+      <span>Síguenos en:</span>
+      <a class="footer-social whatsapp" href="https://whatsapp.com/channel/0029VbBI29QLSmbRHLch0j1D" target="_blank" rel="noopener noreferrer">Canal de WhatsApp</a>
+      <a class="footer-social tiktok" href="https://www.tiktok.com/@opti3m?lang=es-419" target="_blank" rel="noopener noreferrer">TikTok @opti3m</a>
+    </footer>
+  </main>
+
+  <script src="lentes.js"></script>
+</body>
+</html>
