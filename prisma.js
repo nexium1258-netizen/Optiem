@@ -16,7 +16,7 @@
     phi: DEFAULTS.phi,
     n: DEFAULTS.n,
     nV: DEFAULTS.nV,
-    mode: 'mono', // 'mono' | 'dispersion'
+    mode: 'dispersion', // 'dispersion' (default) | 'mono'
     hitFrac: 0.48, // posición sobre la cara izquierda (0.16..0.84)
     dragMode: null, // 'source' | 'entry' | null
     hoverTarget: null, // 'source' | 'entry' | null
@@ -610,7 +610,38 @@
         ctx.restore();
       }
 
-      // Draw Normal 2 on exit face (red dashed if TIR) and crisp angle labels for red & violet
+      // Draw crisp directional colored rays + arrowheads for the 7 main rainbow bands exiting the prism
+      const arrowBands = [
+        { idx: 0, color: '#dc2626' },          // rojo
+        { idx: 9, color: '#ea580c' },          // naranja
+        { idx: 18, color: '#ca8a04' },         // amarillo
+        { idx: 27, color: '#16a34a' },         // verde
+        { idx: 36, color: '#0891b2' },         // cian
+        { idx: 45, color: '#2563eb' },         // azul
+        { idx: STEPS, color: '#9333ea' },      // violeta
+      ];
+
+      arrowBands.forEach((b, i) => {
+        const g = rays[b.idx].g;
+        if (!g.P2 || g.hitBase || !g.exitDir) return;
+        const exitAng = Math.atan2(g.exitDir.y, g.exitDir.x);
+        const arrowDist = 115 + (i % 2) * 32;
+        const ax = g.P2.x + g.exitDir.x * arrowDist;
+        const ay = g.P2.y + g.exitDir.y * arrowDist;
+
+        ctx.save();
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(g.P2.x, g.P2.y);
+        ctx.lineTo(g.P2.x + g.exitDir.x * 750, g.P2.y + g.exitDir.y * 750);
+        ctx.stroke();
+        ctx.restore();
+
+        drawSmallArrow(ax, ay, exitAng, b.color);
+      });
+
+      // Draw Normal 2 on exit face (red dashed if TIR) and crisp angle labels (β, γ, θ, δ)
       const gRed = rays[0].g;
       const gVio = rays[STEPS].g;
       if (gRed.P2 && !gRed.hitBase) {
@@ -619,7 +650,29 @@
         const revRed = Math.atan2(-gRed.insideDir.y, -gRed.insideDir.x);
         drawAngleArc(gRed.P2.x, gRed.P2.y, 34, gRed.n2InAng, revRed, '#dc2626', 'γ');
         if (gRed.exitDir && !gRed.res.isTIR) {
-          drawAngleArc(gRed.P2.x, gRed.P2.y, 40, gRed.n2OutAng, Math.atan2(gRed.exitDir.y, gRed.exitDir.x), '#dc2626', 'θ');
+          const redExitAng = Math.atan2(gRed.exitDir.y, gRed.exitDir.x);
+          drawAngleArc(gRed.P2.x, gRed.P2.y, 40, gRed.n2OutAng, redExitAng, '#dc2626', 'θ');
+
+          // Show δ (deviation angle) for red ray
+          const devPt = intersectRaySegment(
+            gRed.P1.x, gRed.P1.y, gRed.incDir.x, gRed.incDir.y,
+            gRed.P2.x - gRed.exitDir.x * 420, gRed.P2.y - gRed.exitDir.y * 420,
+            gRed.P2.x, gRed.P2.y
+          );
+          if (devPt && devPt.x > 20 && devPt.x < width - 20 && devPt.y > 20 && devPt.y < height - 20) {
+            ctx.save();
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(gRed.P1.x, gRed.P1.y);
+            ctx.lineTo(devPt.x + gRed.incDir.x * 55, devPt.y + gRed.incDir.y * 55);
+            ctx.moveTo(gRed.P2.x, gRed.P2.y);
+            ctx.lineTo(devPt.x, devPt.y);
+            ctx.stroke();
+            ctx.restore();
+            drawAngleArc(devPt.x, devPt.y, 26, Math.atan2(gRed.incDir.y, gRed.incDir.x), redExitAng, '#0f172a', 'δ');
+          }
         }
       }
       if (gVio.P2 && !gVio.hitBase && gVio.exitDir && !gVio.res.isTIR) {
