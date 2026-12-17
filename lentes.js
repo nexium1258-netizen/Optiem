@@ -277,11 +277,11 @@
     ctx.fillText('Z.R (+)', width - 14, 22);
 
     const pts = [
-      { x: lx - 2 * opt.f * scale, label: '2F', secondary: true },
+      { x: lx - 2 * opt.f * scale, label: 'C', secondary: true },
       { x: lx - opt.f * scale, label: 'F', secondary: false },
       { x: lx, label: 'O', secondary: false },
       { x: lx + opt.f * scale, label: "F'", secondary: false },
-      { x: lx + 2 * opt.f * scale, label: "2F'", secondary: true },
+      { x: lx + 2 * opt.f * scale, label: "C'", secondary: true },
     ];
 
     pts.forEach((p) => {
