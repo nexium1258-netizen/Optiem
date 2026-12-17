@@ -17,9 +17,9 @@
     n: DEFAULTS.n,
     nV: DEFAULTS.nV,
     mode: 'mono', // 'mono' | 'dispersion'
-    hitFrac: 0.48, // posición sobre la cara izquierda (0.2..0.78)
-    dragging: false,
-    hoveringSource: false,
+    hitFrac: 0.48, // posición sobre la cara izquierda (0.16..0.84)
+    dragMode: null, // 'source' | 'entry' | null
+    hoverTarget: null, // 'source' | 'entry' | null
   };
 
   // --- DOM ---
@@ -67,6 +67,7 @@
   let width = 1000;
   let height = 495;
   let sourcePt = { x: 180, y: 260 };
+  let entryPt = { x: 400, y: 240 };
 
   function updateMetrics() {
     const rect = canvasWrapper.getBoundingClientRect();
@@ -392,10 +393,11 @@
   }
 
   function drawSourceHandle(x, y) {
+    const active = state.hoverTarget === 'source' || state.dragMode === 'source';
     ctx.save();
     ctx.beginPath();
-    ctx.arc(x, y, state.hoveringSource || state.dragging ? 10 : 8, 0, Math.PI * 2);
-    ctx.fillStyle = state.dragging ? '#1d4ed8' : '#0d4b60';
+    ctx.arc(x, y, active ? 10 : 8, 0, Math.PI * 2);
+    ctx.fillStyle = state.dragMode === 'source' ? '#1d4ed8' : '#0d4b60';
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2.2;
@@ -404,7 +406,20 @@
     ctx.font = '600 11px Inter, sans-serif';
     ctx.fillStyle = '#475569';
     ctx.textAlign = 'center';
-    ctx.fillText('Arrastrar', x, y + 20);
+    ctx.fillText('Ángulo α', x, y + 20);
+    ctx.restore();
+  }
+
+  function drawEntryHandle(x, y) {
+    const active = state.hoverTarget === 'entry' || state.dragMode === 'entry';
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, active ? 8.5 : 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = state.dragMode === 'entry' ? '#2563eb' : '#0284c7';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -422,6 +437,7 @@
     drawPrismBody(verts);
 
     const gMain = computeRayGeometry(verts, state.n);
+    entryPt = { x: gMain.P1.x, y: gMain.P1.y };
     const rayLen = Math.min(200, width * 0.25);
     sourcePt = {
       x: gMain.P1.x + Math.cos(gMain.incFromAng) * rayLen,
@@ -537,62 +553,105 @@
         }
       }
     } else {
-      // --- DISPERSION MODE (White Light -> Continuous Rainbow Spectrum Red..Violet) ---
+      // --- DISPERSION MODE (Smooth Continuous Rainbow Fan like Vascak) ---
       drawAngleArc(gMain.P1.x, gMain.P1.y, 40, gMain.n1OutAng, gMain.incFromAng, '#1d4ed8', 'α');
 
       const nMin = state.n;
       const nMax = Math.max(state.n + 0.01, state.nV);
-      const spectrum = [
-        { t: 0.00, color: '#ef4444' }, // rojo
-        { t: 0.18, color: '#f97316' }, // naranja
-        { t: 0.36, color: '#eab308' }, // amarillo
-        { t: 0.54, color: '#22c55e' }, // verde
-        { t: 0.72, color: '#06b6d4' }, // cian
-        { t: 0.86, color: '#2563eb' }, // azul
-        { t: 1.00, color: '#9333ea' }, // violeta
-      ];
+      const STEPS = 54;
+      const rays = [];
 
-      spectrum.forEach((band, idx) => {
-        const nBand = nMin + (nMax - nMin) * band.t;
+      for (let k = 0; k <= STEPS; k++) {
+        const t = k / STEPS;
+        const nBand = nMin + (nMax - nMin) * t;
         const g = computeRayGeometry(verts, nBand);
-        if (!g.P2) return;
+        // Smooth spectral hue: 0° (red) -> 60° (yellow) -> 125° (green) -> 185° (cyan) -> 240° (blue) -> 295° (magenta/violet)
+        const hue = t * 295;
+        rays.push({ g, color: `hsl(${hue.toFixed(1)}, 100%, 50%)` });
+      }
 
-        if (idx === 0) {
-          drawNormalLine(g.P2.x, g.P2.y, g.n2Out.x, g.n2Out.y, 64, g.res.isTIR);
-        }
+      // Draw filled spectral wedges between consecutive wavelengths (continuous rainbow beam!)
+      for (let k = 0; k < STEPS; k++) {
+        const a = rays[k];
+        const b = rays[k + 1];
+        if (!a.g.P2 || !b.g.P2) continue;
 
         ctx.save();
-        ctx.strokeStyle = band.color;
-        ctx.lineWidth = 2.6;
+        ctx.fillStyle = a.color;
+        ctx.strokeStyle = a.color;
+        ctx.lineWidth = 1.2;
+
+        // Inside prism wedge (P1 -> P2_a -> P2_b)
         ctx.beginPath();
-        ctx.moveTo(g.P1.x, g.P1.y);
-        ctx.lineTo(g.P2.x, g.P2.y);
-        if (!g.hitBase && g.exitDir) {
-          ctx.lineTo(g.P2.x + g.exitDir.x * 600, g.P2.y + g.exitDir.y * 600);
-        }
+        ctx.moveTo(a.g.P1.x, a.g.P1.y);
+        ctx.lineTo(a.g.P2.x, a.g.P2.y);
+        ctx.lineTo(b.g.P2.x, b.g.P2.y);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
+
+        // Exiting rainbow fan wedge (if both emerge or both reflect on same side)
+        if (!a.g.hitBase && !b.g.hitBase && a.g.exitDir && b.g.exitDir && a.g.res.isTIR === b.g.res.isTIR) {
+          const dist = 800;
+          const eaX = a.g.P2.x + a.g.exitDir.x * dist;
+          const eaY = a.g.P2.y + a.g.exitDir.y * dist;
+          const ebX = b.g.P2.x + b.g.exitDir.x * dist;
+          const ebY = b.g.P2.y + b.g.exitDir.y * dist;
+
+          ctx.beginPath();
+          ctx.moveTo(a.g.P2.x, a.g.P2.y);
+          ctx.lineTo(eaX, eaY);
+          ctx.lineTo(ebX, ebY);
+          ctx.lineTo(b.g.P2.x, b.g.P2.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
         ctx.restore();
-      });
+      }
+
+      // Draw Normal 2 on exit face (red dashed if TIR) and crisp angle labels for red & violet
+      const gRed = rays[0].g;
+      const gVio = rays[STEPS].g;
+      if (gRed.P2 && !gRed.hitBase) {
+        drawNormalLine(gRed.P2.x, gRed.P2.y, gRed.n2Out.x, gRed.n2Out.y, 68, gRed.res.isTIR);
+        drawAngleArc(gRed.P1.x, gRed.P1.y, 34, gRed.n1InAng, gRed.insideAng, '#dc2626', 'β');
+        const revRed = Math.atan2(-gRed.insideDir.y, -gRed.insideDir.x);
+        drawAngleArc(gRed.P2.x, gRed.P2.y, 34, gRed.n2InAng, revRed, '#dc2626', 'γ');
+        if (gRed.exitDir && !gRed.res.isTIR) {
+          drawAngleArc(gRed.P2.x, gRed.P2.y, 40, gRed.n2OutAng, Math.atan2(gRed.exitDir.y, gRed.exitDir.x), '#dc2626', 'θ');
+        }
+      }
+      if (gVio.P2 && !gVio.hitBase && gVio.exitDir && !gVio.res.isTIR) {
+        drawAngleArc(gVio.P2.x, gVio.P2.y, 58, gVio.n2OutAng, Math.atan2(gVio.exitDir.y, gVio.exitDir.x), '#9333ea', '');
+      }
     }
 
+    drawEntryHandle(entryPt.x, entryPt.y);
     drawSourceHandle(sourcePt.x, sourcePt.y);
   }
 
-  // --- Pointer Interaction (Drag Light Source to vary α) ---
+  // --- Pointer Interaction (Drag Entry Point P1 along prism face OR Source Handle to rotate α) ---
   function getPointerPos(e) {
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
-  canvas.addEventListener('pointerdown', (e) => {
-    const { x, y } = getPointerPos(e);
-    if (Math.hypot(x - sourcePt.x, y - sourcePt.y) < 34 || x < width * 0.45) {
-      state.dragging = true;
-      canvas.style.cursor = 'grabbing';
-      canvas.setPointerCapture(e.pointerId);
-      updateAlphaFromPointer(x, y);
-    }
-  });
+  function hitTest(px, py) {
+    if (Math.hypot(px - entryPt.x, py - entryPt.y) < 24) return 'entry';
+    if (Math.hypot(px - sourcePt.x, py - sourcePt.y) < 30) return 'source';
+    return null;
+  }
+
+  function updateEntryFromPointer(px, py) {
+    const { A, B } = getPrismVertices();
+    const abX = B.x - A.x;
+    const abY = B.y - A.y;
+    const abLenSq = abX * abX + abY * abY || 1;
+    let frac = ((px - A.x) * abX + (py - A.y) * abY) / abLenSq;
+    state.hitFrac = Math.max(0.16, Math.min(0.84, frac));
+    render();
+  }
 
   function updateAlphaFromPointer(px, py) {
     const verts = getPrismVertices();
@@ -607,24 +666,46 @@
     render();
   }
 
+  canvas.addEventListener('pointerdown', (e) => {
+    const { x, y } = getPointerPos(e);
+    const hit = hitTest(x, y);
+    if (hit === 'entry') {
+      state.dragMode = 'entry';
+      canvas.style.cursor = 'ns-resize';
+      canvas.setPointerCapture(e.pointerId);
+      updateEntryFromPointer(x, y);
+    } else if (hit === 'source' || x < width * 0.42) {
+      state.dragMode = 'source';
+      canvas.style.cursor = 'grabbing';
+      canvas.setPointerCapture(e.pointerId);
+      updateAlphaFromPointer(x, y);
+    }
+  });
+
   canvas.addEventListener('pointermove', (e) => {
     const { x, y } = getPointerPos(e);
-    if (state.dragging) {
+    if (state.dragMode === 'entry') {
+      updateEntryFromPointer(x, y);
+      return;
+    }
+    if (state.dragMode === 'source') {
       updateAlphaFromPointer(x, y);
       return;
     }
-    const over = Math.hypot(x - sourcePt.x, y - sourcePt.y) < 28;
-    if (over !== state.hoveringSource) {
-      state.hoveringSource = over;
-      canvas.style.cursor = over ? 'grab' : 'default';
+    const hit = hitTest(x, y);
+    if (hit !== state.hoverTarget) {
+      state.hoverTarget = hit;
+      canvas.style.cursor = hit === 'entry' ? 'ns-resize' : hit === 'source' ? 'grab' : 'default';
       render();
     }
   });
 
   function stopDrag() {
-    if (state.dragging) {
-      state.dragging = false;
-      canvas.style.cursor = state.hoveringSource ? 'grab' : 'default';
+    if (state.dragMode) {
+      state.dragMode = null;
+      canvas.style.cursor =
+        state.hoverTarget === 'entry' ? 'ns-resize' :
+        state.hoverTarget === 'source' ? 'grab' : 'default';
       render();
     }
   }
