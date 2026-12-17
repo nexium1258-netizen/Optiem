@@ -87,6 +87,43 @@ body {
   color: #0b3c52;
 }
 
+/* Segmented Toggle for Lens Shape (Lente vs Flecha) */
+.shape-toggle {
+  display: inline-flex;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.shape-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.shape-btn:hover {
+  color: var(--teal-dark);
+}
+
+.shape-btn.active {
+  background: var(--teal-dark);
+  color: #ffffff;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
 /* Main White Card */
 .lab-card {
   background: var(--card-bg);
